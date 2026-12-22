@@ -1,0 +1,804 @@
+openapi: 3.1.0
+
+info:
+  title: API Akuntansi RSU Banyumanik 2
+  version: "2026-12-22"
+  summary: Laporan keuangan, bagan akun dan daftar billing — baca saja.
+  description: |
+    API dari aplikasi akuntansi (`akutansi-rsb2`, Laravel + Filament). Pembaca pertamanya
+    `hms_services`, yang meneruskannya ke layar HMS.
+
+    **Semuanya `GET`. Belum ada satu pun endpoint yang menulis, dan itu disengaja:**
+    membuat dan mengubah data di aplikasi ini melewati alur persetujuan
+    (`approval_status`, `pending_changes`) yang hidup di layar Filament. Endpoint tulis
+    akan melewatinya, dan itu butuh keputusan tersendiri, bukan tambahan rute.
+
+    ## Yang harus dibaca sebelum memakai angkanya
+
+    Dokumentasi ini memuat beberapa aturan yang **tidak dijaga oleh tipe data mana pun**.
+    Melanggarnya menghasilkan angka yang terlihat sah dan ternyata keliru. Semuanya
+    ditulis di tempatnya masing-masing, tapi empat yang paling mahal:
+
+    1. **`null` pada nilai klaim berarti BELUM KEMBALI, bukan nol.** 19,9% nota BPJS 2026
+       ada di keadaan itu. Mencetak 0 memberi tahu pembacanya BPJS tidak membayar apa pun
+       padahal klaimnya masih berjalan.
+    2. **`subtotal_campuran: true` di Neraca Saldo berarti barisnya tidak punya angka yang
+       sah** — bukan bernilai nol. Layar, PDF dan Excel ketiganya mencetak tanda pisah di
+       sana.
+    3. **Saldo akun adalah besaran pada arah normal akun masing-masing.** Menjumlahkannya
+       lintas akun berarah berbeda tidak sah: akumulasi penyusutan akan *menambah* total
+       aset.
+    4. **TARIF bukan PENDAPATAN, dan selisihnya bukan kekurangan bayar.** Untuk pasien
+       BPJS tarif terukur sekitar 1,55 kali nilai klaim yang diakui buku besar. Itu beda
+       tarif rumah sakit dengan paket INA-CBG.
+
+    ## Satuan uang
+
+    Dua satuan, dan keduanya disengaja:
+
+    - **Tujuh endpoint laporan** mengirim **rupiah** sebagai `number` desimal. Itu bentuk
+      yang sudah dipakai layar dan ekspor sejak awal.
+    - **Daftar billing dan banding billing** mengirim **sen** sebagai bilangan bulat,
+      bentuk simpanannya. Tidak ada titik di jalurnya yang bisa membulatkan. Medannya
+      selalu berakhiran `_sen`, dan endpoint baru sebaiknya mengikuti ini.
+
+  contact:
+    name: Tim Akuntansi RSB2
+
+servers:
+  - url: http://192.168.1.24
+    description: Laragon, jaringan lokal rumah sakit
+
+security:
+  - sanctum: []
+
+tags:
+  - name: Laporan
+    description: Laporan keuangan per periode.
+  - name: Data induk
+    description: Bagan akun. Tidak punya periode dan tidak dihitung dari jurnal.
+  - name: Billing
+    description: Cermin billing Khanza, dan perbandingannya dengan buku besar.
+
+paths:
+  /api/v1/laporan/neraca:
+    get:
+      tags: [Laporan]
+      summary: Neraca
+      description: |
+        Posisi aset, kewajiban dan ekuitas pada akhir periode.
+
+        `laba_tahun_lalu` dan `laba_rugi_berjalan` dikirim terpisah karena **tidak tinggal
+        di akun mana pun** — rumah sakit ini tidak membuat jurnal tutup tahun (jawaban
+        Bagian Keuangan, 2 September 2026). Mencarinya di Buku Besar akan sia-sia.
+
+        `selisih` dikirim apa adanya, tidak dibulatkan jadi kata "seimbang". Yang
+        memutuskan seimbang atau tidak satu tempat saja, dan itu bukan pembaca API.
+      operationId: neraca
+      parameters:
+        - $ref: '#/components/parameters/year'
+        - $ref: '#/components/parameters/month'
+      responses:
+        '200':
+          description: Neraca periode itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode: { $ref: '#/components/schemas/Periode' }
+                  aset: { $ref: '#/components/schemas/KelompokPosisi' }
+                  kewajiban: { $ref: '#/components/schemas/KelompokPosisi' }
+                  ekuitas: { $ref: '#/components/schemas/KelompokPosisi' }
+                  laba_tahun_lalu: { type: number }
+                  laba_rugi_berjalan: { type: number }
+                  total_kewajiban_ekuitas: { type: number }
+                  selisih:
+                    type: number
+                    description: Nol berarti seimbang. Tidak dibulatkan dan tidak diterjemahkan jadi boolean.
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/laporan/laba-rugi:
+    get:
+      tags: [Laporan]
+      summary: Laba Rugi
+      description: |
+        Mutasi pendapatan dan beban sepanjang periode. Berbeda dengan Neraca, laporan ini
+        memang membaca baris periode itu — pertanyaannya "apa yang terjadi bulan ini",
+        bukan "berapa saldonya sekarang".
+      operationId: labaRugi
+      parameters:
+        - $ref: '#/components/parameters/year'
+        - $ref: '#/components/parameters/month'
+      responses:
+        '200':
+          description: Laba rugi periode itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode: { $ref: '#/components/schemas/Periode' }
+                  pendapatan:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisPosisi' }
+                  hpp:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisPosisi' }
+                  beban:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisPosisi' }
+                  biaya_lain:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisPosisi' }
+                  pajak:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisPosisi' }
+                  total:
+                    type: object
+                    properties:
+                      pendapatan: { type: number }
+                      hpp: { type: number }
+                      beban: { type: number }
+                      biaya_lain: { type: number }
+                      pajak: { type: number }
+                      laba_kotor: { type: number }
+                      laba_operasi: { type: number }
+                      laba_rugi:
+                        type: number
+                        description: Negatif berarti rugi. November 2026 bernilai -968.443.662,17.
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/laporan/neraca-saldo:
+    get:
+      tags: [Laporan]
+      summary: Neraca Saldo
+      description: |
+        Saldo awal, mutasi dan saldo akhir tiap akun.
+
+        **`subtotal_campuran: true` wajib dihormati.** Baris itu menjumlahkan akun-akun
+        yang jenisnya berbeda, jadi `opening_balance` dan `closing_balance`-nya `null` —
+        bukan nol. Mencetak 0 di sana pernah menghasilkan angka Rp 299,4 juta yang
+        meyakinkan dan sepenuhnya keliru.
+
+        `subtotal_turunan: true` berarti barisnya **sudah memuat** nilai seluruh
+        turunannya. Menjumlahkan baris bersubtotal bersama anak-anaknya menghitung
+        dua kali.
+      operationId: neracaSaldo
+      parameters:
+        - $ref: '#/components/parameters/year'
+        - $ref: '#/components/parameters/month'
+        - name: sertakan_akun_nol
+          in: query
+          schema: { type: boolean, default: false }
+          description: Sertakan akun yang tidak bergerak dan bersaldo nol.
+      responses:
+        '200':
+          description: Neraca saldo periode itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode: { $ref: '#/components/schemas/Periode' }
+                  data:
+                    type: object
+                    properties:
+                      rows:
+                        type: array
+                        items: { $ref: '#/components/schemas/BarisNeracaSaldo' }
+                      total_debit: { type: number }
+                      total_credit: { type: number }
+                      is_balanced: { type: boolean }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/laporan/neraca-lajur:
+    get:
+      tags: [Laporan]
+      summary: Neraca Lajur
+      description: |
+        Kertas kerja: neraca saldo, penyesuaian, dan kolom hasilnya.
+        Jumlahnya berlapis — `totals_akhir = totals + penyeimbang`, dan
+        `totals_konvensi = totals_akhir − jembatan`.
+      operationId: neracaLajur
+      parameters:
+        - $ref: '#/components/parameters/year'
+        - $ref: '#/components/parameters/month'
+      responses:
+        '200':
+          description: Neraca lajur periode itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode: { $ref: '#/components/schemas/Periode' }
+                  data: { type: object }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/laporan/cash-flow:
+    get:
+      tags: [Laporan]
+      summary: Arus Kas
+      description: Penerimaan dan pengeluaran kas periode itu, beserta saldo awal dan akhir.
+      operationId: cashFlow
+      parameters:
+        - $ref: '#/components/parameters/year'
+        - $ref: '#/components/parameters/month'
+      responses:
+        '200':
+          description: Arus kas periode itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode: { $ref: '#/components/schemas/Periode' }
+                  penerimaan:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisJurnal' }
+                  pengeluaran:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisJurnal' }
+                  total:
+                    type: object
+                    properties:
+                      penerimaan: { type: number }
+                      pengeluaran: { type: number }
+                      net: { type: number }
+                  saldo_awal: { type: number }
+                  saldo_akhir: { type: number }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/laporan/buku-besar:
+    get:
+      tags: [Laporan]
+      summary: Buku Besar (wajib menyebut akun)
+      description: |
+        **`account_id` wajib, bukan opsional.** Satu bulan tanpa penyaring menghasilkan
+        5.225 baris di 156 akun (Oktober 2026). Tombol PDF sudah menolaknya dengan alasan
+        yang sama; API yang lebih longgar daripada layar hanya memindahkan masalahnya ke
+        tempat yang tidak kelihatan.
+
+        Untuk mendapat daftar akun yang bisa dipilih, pakai `GET /api/v1/akun` dan saring
+        yang `is_header: false`.
+      operationId: bukuBesar
+      parameters:
+        - $ref: '#/components/parameters/year'
+        - $ref: '#/components/parameters/month'
+        - name: account_id
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+          description: Wajib. Tanpa ini jawabannya 422.
+        - name: hanya_yang_bergerak
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Buku besar akun itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode: { $ref: '#/components/schemas/Periode' }
+                  akun:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kode: { type: string }
+                        nama: { type: string }
+                        saldo_normal: { type: string, enum: [debit, credit] }
+                        saldo_awal: { type: number }
+                        total_debit: { type: number }
+                        total_kredit: { type: number }
+                        saldo_akhir: { type: number }
+                        baris:
+                          type: array
+                          items: { $ref: '#/components/schemas/BarisJurnal' }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422':
+          description: '`account_id` tidak disebut, atau bulan di luar 1–12.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Galat' }
+
+  /api/v1/laporan/aging:
+    get:
+      tags: [Laporan]
+      summary: Umur Piutang dan Hutang
+      description: |
+        **Isi paling sensitif di antara seluruh endpoint ini:** memuat nama pihak dan
+        nilai tagihan per orang. Itulah yang dijaga izin `View:AgingReport`, dan itulah
+        sebabnya izin ini tidak layak diberikan bersama izin laporan lain tanpa dipikir.
+
+        Posisi pada satu tanggal, bukan kegiatan sebulan — karena itu parameternya
+        `as_of_date`, bukan `year`/`month`.
+      operationId: aging
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [receivable, payable], default: receivable }
+        - name: as_of_date
+          in: query
+          schema: { type: string, format: date }
+          description: Bawaannya hari ini.
+      responses:
+        '200':
+          description: Umur piutang atau hutang pada tanggal itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  type: { type: string, enum: [receivable, payable] }
+                  rows: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422':
+          description: '`type` bukan receivable atau payable.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Galat' }
+
+  /api/v1/akun:
+    get:
+      tags: [Data induk]
+      summary: Bagan akun
+      description: |
+        Seluruh akun (233 per 22 Desember 2026), diurutkan menurut kode. Tidak berhalaman
+        — jumlah segitu muat dikirim utuh. Akun yang di-soft-delete tidak ikut.
+
+        **`saldo` adalah `current_balance`: besaran sepanjang masa pada arah normal akun,
+        bukan angka posisi periode tertentu.** Jangan dijumlahkan lintas akun berarah
+        berbeda, dan jangan dipakai sebagai angka laporan — untuk itu ada Neraca dan
+        Neraca Saldo.
+
+        `is_header` datang dari berkas COA dan **tidak selalu sejalan dengan pohonnya**.
+        Yang menentukan apakah sebuah akun membawa subtotal di laporan adalah
+        punya-anak-atau-tidak, yang dihitung dari `parent_id`. Per 22 Desember 2026 ada
+        enam akun yang `is_header: false` tapi punya anak (`1.140`, `1.160`, `6.600`,
+        `6.800`, `6.900`, `8.000`), dan sembilan belas yang `is_header: true` tanpa anak.
+      operationId: akun
+      responses:
+        '200':
+          description: Bagan akun.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jumlah: { type: integer }
+                  akun:
+                    type: array
+                    items: { $ref: '#/components/schemas/Akun' }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+
+  /api/v1/billing:
+    get:
+      tags: [Billing]
+      summary: Daftar billing (berhalaman)
+      description: |
+        Cermin billing Khanza, satu baris per nota. **Satu-satunya rute berhalaman di API
+        ini** — ada 59 ribu nota.
+
+        **Bawaannya hanya nota yang lolos penjaga impor, dan itu penjaga bukan
+        kemudahan.** Pada nota tercetak ganda `tarif_sen` dua kali lipat karena barisnya
+        memang berlipat di sumbernya (November 2026: 10 nota, Rp 117.755.172). Daftar
+        tanpa saringan melaporkan jumlah yang lebih besar daripada kenyataan.
+
+        Yang ditolak tetap bisa diminta lewat `lolos=ditolak` atau `lolos=semua` — nota
+        yang hilang dari daftar tidak bisa dibedakan dari nota yang tidak pernah ada.
+        **Tetapi `total_tarif_sen` dikirim `null` di kedua keadaan itu.**
+      operationId: billing
+      parameters:
+        - name: lolos
+          in: query
+          schema: { type: string, enum: [lolos, ditolak, semua], default: lolos }
+        - name: halaman
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_halaman
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: periode
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}$' }
+          example: '2026-11'
+        - name: kd_pj
+          in: query
+          schema: { type: string }
+          description: Kode penjamin, mis. `BPJ`. Daftarnya dari `/api/v1/billing/pilihan`.
+        - name: jenis
+          in: query
+          schema: { type: string }
+          example: Ranap
+        - name: q
+          in: query
+          schema: { type: string }
+          description: Cocokkan sebagian no. rawat, no. nota atau nama penjamin.
+      responses:
+        '200':
+          description: Satu halaman nota.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jumlah:
+                    type: integer
+                    description: Seluruh hasil saringan, bukan jumlah baris di halaman ini.
+                  halaman: { type: integer }
+                  per_halaman: { type: integer }
+                  total_tarif_sen:
+                    type: [integer, 'null']
+                    description: |
+                      Jumlah atas seluruh hasil saringan. **`null` kalau `lolos` bukan
+                      `lolos`** — angka yang tidak sah lebih baik tidak ada daripada ada
+                      dan salah. Cetak tanda pisah.
+                  baris:
+                    type: array
+                    items: { $ref: '#/components/schemas/Nota' }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422':
+          description: '`lolos` bukan salah satu dari tiga nilai yang dikenal.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Galat' }
+
+  /api/v1/billing/pilihan:
+    get:
+      tags: [Billing]
+      summary: Pilihan penyaring daftar billing
+      description: |
+        Periode dan penjamin yang benar-benar ada di data. Endpoint tersendiri karena
+        keduanya pindaian `DISTINCT` atas 59 ribu baris dan layarnya cuma butuh sekali —
+        menyertakannya di tiap halaman berarti mengulang pindaian itu tiap kali orang
+        menekan "berikutnya".
+      operationId: billingPilihan
+      responses:
+        '200':
+          description: Nilai yang bisa dipakai menyaring.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode:
+                    type: array
+                    items: { type: string }
+                    example: ['2026-11', '2026-10']
+                  penjamin:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kode: { type: string }
+                        nama: { type: string }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+
+  /api/v1/laporan/banding-billing:
+    get:
+      tags: [Billing]
+      summary: Banding Billing — tarif vs pendapatan, setahun
+      description: |
+        Tarif rumah sakit berdampingan dengan pendapatan yang diakui buku besar.
+
+        **Periodenya setahun, bukan sebulan.** Yang dicari laporan ini bukan apakah kedua
+        sisinya sama melainkan **apakah rasionya stabil**, dan satu bulan sendirian tidak
+        bisa menjawabnya — rasio 1,46 tidak berarti apa-apa sampai diketahui sebelas bulan
+        lainnya di kisaran berapa.
+
+        **Angka di sini paling mudah disalahbaca dari seluruh API ini.** Selisih setahun
+        berada di kisaran Rp 17 miliar, dan siapa pun yang melihatnya tanpa konteks akan
+        membacanya sebagai uang hilang. Bukan: TARIF harga rumah sakit, PENDAPATAN yang
+        diakui buku besar, dan untuk pasien BPJS itu nilai klaim INA-CBG yang memang lebih
+        rendah. Medan `catatan` dan `rasio_acuan` memuat keterangan itu dan **harus ikut
+        ditampilkan di mana pun selisihnya ditampilkan**.
+      operationId: bandingBilling
+      parameters:
+        - name: year
+          in: query
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+          description: Bawaannya tahun berjalan.
+      responses:
+        '200':
+          description: Perbandingan setahun.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BandingBilling' }
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422':
+          description: Tahun di luar jangkauan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Galat' }
+
+components:
+  securitySchemes:
+    sanctum:
+      type: http
+      scheme: bearer
+      description: |
+        Token Laravel Sanctum milik **akun layanan**, bukan akun orang. Kirim sebagai
+        `Authorization: Bearer <token>`.
+
+        Tiap endpoint dijaga izin Spatie/Shield tersendiri, dan daftarnya ada di tabel di
+        README. Akun layanan hanya diberi izin yang benar-benar dipakai pemanggilnya —
+        **jangan memakai akun pengguna super**, yang melewati seluruh pemeriksaan izin
+        lewat `Gate::before` dan membuat pembatasan di sini tidak berarti apa-apa.
+
+  parameters:
+    year:
+      name: year
+      in: query
+      schema: { type: integer }
+      description: Bawaannya tahun berjalan.
+    month:
+      name: month
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 12 }
+      description: |
+        Bawaannya bulan berjalan. Di luar 1–12 ditolak 422 — angka seperti 13
+        menghasilkan laporan kosong yang terlihat sah.
+
+  responses:
+    TanpaToken:
+      description: Token tidak ada atau tidak sah.
+    TanpaIzin:
+      description: |
+        Token sah, tetapi akun layanannya tidak memegang izin untuk endpoint ini.
+        Izin tiap endpoint berdiri sendiri — izin Neraca tidak membuka Laba Rugi.
+    ParameterSalah:
+      description: Parameter tidak sah (mis. bulan di luar 1–12).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Galat' }
+
+  schemas:
+    Galat:
+      type: object
+      properties:
+        message: { type: string }
+
+    Periode:
+      type: object
+      properties:
+        tahun: { type: integer }
+        bulan: { type: integer }
+
+    BarisPosisi:
+      type: object
+      description: |
+        Satu akun beserta nilainya. **Tandanya dikirim apa adanya**: akun kontra sudah
+        bertanda negatif dari sumbernya, dan pembacanya membutuhkan tanda itu untuk
+        menjumlahkan dengan benar. Menjadikannya nilai mutlak berarti pembacanya harus
+        menebak ulang arahnya.
+      properties:
+        kode: { type: string }
+        nama: { type: string }
+        nilai: { type: number }
+
+    KelompokPosisi:
+      type: object
+      properties:
+        baris:
+          type: array
+          items: { $ref: '#/components/schemas/BarisPosisi' }
+        total: { type: number }
+
+    BarisJurnal:
+      type: object
+      properties:
+        tanggal: { type: string, format: date }
+        nomor: { type: string }
+        keterangan: { type: string }
+        debit: { type: number }
+        kredit: { type: number }
+
+    BarisNeracaSaldo:
+      type: object
+      properties:
+        account_id: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        type: { type: string }
+        normal_side: { type: string, enum: [debit, credit] }
+        is_header: { type: boolean }
+        depth: { type: integer }
+        parent_id: { type: [integer, 'null'] }
+        opening_balance:
+          type: [number, 'null']
+          description: '`null` kalau `subtotal_campuran` true.'
+        debit_amount: { type: number }
+        credit_amount: { type: number }
+        closing_balance:
+          type: [number, 'null']
+          description: '`null` kalau `subtotal_campuran` true. Bukan nol — cetak tanda pisah.'
+        subtotal_turunan:
+          type: boolean
+          description: Baris ini sudah memuat nilai seluruh turunannya. Jangan dijumlahkan bersama anak-anaknya.
+        subtotal_campuran:
+          type: boolean
+          description: |
+            Turunannya berbeda jenis, jadi saldonya tidak punya arah yang sah. Saldonya
+            `null`. Kolom mutasi tetap berangka karena debet tetap debet di akun mana pun.
+
+    Akun:
+      type: object
+      properties:
+        id: { type: integer }
+        kode: { type: string }
+        nama: { type: string }
+        tipe: { type: string }
+        saldo_normal: { type: string, enum: [debit, credit] }
+        depth: { type: integer }
+        parent_id: { type: [integer, 'null'] }
+        is_header:
+          type: boolean
+          description: Dari berkas COA. Tidak selalu sejalan dengan pohonnya — lihat keterangan endpoint.
+        aktif: { type: boolean }
+        status_approval: { type: string }
+        saldo:
+          type: number
+          description: Besaran sepanjang masa pada arah normal akun. Bukan angka posisi, dan tidak boleh dijumlahkan lintas arah.
+
+    Nota:
+      type: object
+      properties:
+        id: { type: integer }
+        periode: { type: string, example: '2026-11' }
+        no_rawat: { type: string }
+        no_nota: { type: [string, 'null'] }
+        tgl_nota: { type: [string, 'null'], format: date }
+        penjamin:
+          type: object
+          properties:
+            kode: { type: [string, 'null'] }
+            nama: { type: [string, 'null'] }
+        jenis: { type: [string, 'null'], example: Ranap }
+        tarif_sen:
+          type: integer
+          description: |
+            Tarif rumah sakit dalam sen. **Bukan pendapatan dan bukan nilai klaim.**
+        klaim_sen:
+          type: [integer, 'null']
+          description: |
+            **`null` berarti belum satu pun klaim kembali, BUKAN nol.** Cetak tanda pisah.
+        bayar_sen:
+          type: [integer, 'null']
+          description: Sama dengan `klaim_sen` — `null` berarti belum kembali.
+        sep_jumlah: { type: integer }
+        penjaga_lolos: { type: boolean }
+        temuan:
+          type: array
+          items: { type: string, enum: [nota_tercetak_ganda, subtotal_tak_cocok, kenari_invarian] }
+
+    BandingBilling:
+      type: object
+      properties:
+        tahun: { type: integer }
+        tahun_tersedia: { type: array, items: { type: integer } }
+        catatan:
+          type: string
+          description: Keterangan yang harus ikut ditampilkan di mana pun selisihnya ditampilkan.
+        rasio_acuan:
+          type: number
+          description: Rasio tarif terhadap pendapatan yang terukur Jan–Nov 2026, sebagai pembanding luar.
+        ringkas:
+          type: object
+          properties:
+            tarif_semua_sen: { type: integer }
+            pendapatan_semua_sen: { type: integer }
+            tarif_bpjs_sen: { type: integer }
+            pendapatan_bpjs_sen: { type: integer }
+            tarif_lain_sen: { type: integer }
+            pendapatan_lain_sen: { type: integer }
+            lain_dari_pengurangan:
+              type: boolean
+              description: |
+                Sisi non-BPJS masih hasil pengurangan, dan sisi buku besarnya memuat akun
+                yang tidak punya padanan di billing sama sekali. Jangan disajikan sekokoh
+                angka BPJS.
+            median_rasio_bpjs: { type: [number, 'null'] }
+        semua:
+          type: array
+          items: { $ref: '#/components/schemas/BandingBulan' }
+        bpjs:
+          type: array
+          items: { $ref: '#/components/schemas/BandingBulan' }
+        klaim:
+          type: array
+          items:
+            type: object
+            properties:
+              periode: { type: string }
+              klaim_sen: { type: [integer, 'null'], description: '`null` berarti belum satu pun kembali bulan itu.' }
+              bayar_sen: { type: [integer, 'null'] }
+              kembali: { type: integer }
+              nota: { type: integer }
+              nota_kembali: { type: integer }
+              belum: { type: integer }
+        per_akun:
+          type: object
+          properties:
+            baris:
+              type: array
+              items:
+                type: object
+                properties:
+                  kode: { type: string }
+                  nama: { type: string }
+                  tarif_sen: { type: integer }
+                  pendapatan_sen: { type: integer }
+                  selisih_tarif_pendapatan_sen: { type: [integer, 'null'] }
+                  rasio: { type: [number, 'null'] }
+                  terpetakan:
+                    type: boolean
+                    description: |
+                      `false` berarti akun ini tidak punya padanan di billing sama sekali
+                      — pendapatannya lahir dari transaksi yang tidak pernah menghasilkan
+                      nota. Selisih dan rasionya `null`, bukan nol.
+            belum_terpetakan_sen: { type: integer }
+            belum_terpetakan: { type: array, items: { type: object } }
+            tanpa_status_sen: { type: integer }
+            tarif_pengurangan_sen: { type: integer }
+            tarif_penjumlahan_sen: { type: integer }
+            cocok:
+              type: boolean
+              description: |
+                Dua jalan menuju angka yang sama bertemu. `false` tidak berarti angkanya
+                salah, melainkan pemetaannya belum menjangkau semuanya.
+        ditolak:
+          type: object
+          description: |
+            Nota yang dikeluarkan dari hitungan tarif. **`per_jenis` harus ditampilkan di
+            mana pun totalnya ditampilkan:** pada `nota_tercetak_ganda` tarif tersimpannya
+            sudah menggelembung, jadi total sendirian melebih-lebihkan yang belum terhitung
+            sekitar dua kali lipat.
+          properties:
+            nota: { type: integer }
+            tarif_sen: { type: integer }
+            per_jenis:
+              type: array
+              items:
+                type: object
+                properties:
+                  jenis: { type: string }
+                  nota: { type: integer }
+                  tarif_sen: { type: integer }
+
+    BandingBulan:
+      type: object
+      properties:
+        periode: { type: string, example: '2026-01' }
+        tahun: { type: integer }
+        bulan: { type: integer }
+        nota: { type: integer }
+        tarif_sen: { type: integer }
+        pendapatan_sen: { type: integer }
+        selisih_tarif_pendapatan_sen: { type: integer }
+        rasio:
+          type: [number, 'null']
+          description: |
+            `null` kalau pendapatannya nol — pembagian yang tidak bisa dilakukan, bukan
+            rasio nol. Bulan yang kosong di **kedua** sisi tidak muncul sama sekali, jadi
+            `null` di sini berarti ada tarif tanpa pendapatan, dan itu justru yang harus
+            terlihat.

@@ -1,0 +1,101 @@
+# API RSU Banyumanik 2 — dokumentasi terpadu
+
+Satu tempat untuk membaca seluruh REST API rumah sakit, **dipisah menurut host server
+API-nya**. Situs statis: tidak ada backend, tidak ada langkah build, tidak ada
+dependensi yang harus dipasang.
+
+## Menjalankan
+
+Halaman ini membaca `hosts.json` lewat `fetch`, dan peramban menolak itu dari
+`file://`. Jadi perlu dilayani lewat HTTP — apa saja bisa:
+
+```bash
+php -S localhost:8008      # PHP sudah ada di mesin Laragon
+# atau
+npx serve
+```
+
+Lalu buka `http://localhost:8008`.
+
+## Isi
+
+| Host | Pemilik | Spec |
+|---|---|---|
+| Aplikasi Akuntansi RSB2 (`192.168.1.24`) | Tim Akuntansi | `openapi/akuntansi-rsb2.yaml` |
+| API Khanza | Mas Wiwid | **belum ada** |
+
+## Menambah host
+
+Dua langkah, dan `index.html` tidak perlu disentuh:
+
+1. Taruh berkas OpenAPI-nya di `openapi/`.
+2. Tambah satu entri di `hosts.json`.
+
+Host yang `spec`-nya `null` tetap muncul di daftar, ditandai belum tersedia. Itu
+disengaja: host yang hilang dari daftar tidak bisa dibedakan dari host yang tidak ada.
+
+## Apa yang dibutuhkan dari pemilik API lain
+
+Supaya sebuah API bisa masuk ke sini, yang diperlukan:
+
+- Daftar endpoint: method dan path.
+- Bentuk request dan response, beserta contohnya.
+- Cara autentikasinya.
+- Base URL per lingkungan.
+
+Kalau sudah ada berkas OpenAPI/Swagger-nya, itu saja sudah cukup — tinggal ditaruh.
+
+## Dua hal yang disengaja
+
+**"Try it out" dimatikan.** Tombol itu menembak server sungguhan dari halaman
+dokumentasi, dengan token yang tertempel di halaman itu. Untuk API yang membaca data
+pasien, satu klik di sini adalah satu pembacaan produksi. Menyalakannya perlu keputusan
+tersendiri dan server non-produksi, bukan sekadar menghapus satu baris di
+`index.html` — walaupun memang satu baris.
+
+**Swagger UI disimpan di repo, bukan diambil dari CDN.** Jaringan rumah sakit tidak
+selalu bisa keluar, dan dokumentasi yang kosong saat internet mati bukan dokumentasi.
+Berkasnya di `assets/`, Swagger UI 5.36.0, lisensinya ikut di
+`assets/LICENSE-swagger-ui.txt`.
+
+## Aturan isi
+
+**Tidak ada token sungguhan di repo ini.** Contoh autentikasi memakai placeholder.
+Token akuntansi yang sedang berlaku tinggal di `hms_services/.env` dan tidak di tempat
+lain.
+
+**Contoh request dan response memakai data sintetis.** Tidak ada nomor rawat, NIK, nama
+pasien atau nilai tagihan orang sungguhan — repo ini dibaca banyak orang dan riwayatnya
+tidak bisa dicabut.
+
+## Izin di API akuntansi
+
+Tiap endpoint berdiri sendiri. Izin Neraca tidak membuka Laba Rugi.
+
+| Endpoint | Izin |
+|---|---|
+| `GET /api/v1/laporan/neraca` | `View:Neraca` |
+| `GET /api/v1/laporan/laba-rugi` | `View:LabaRugi` |
+| `GET /api/v1/laporan/neraca-saldo` | `View:NeracaSaldo` |
+| `GET /api/v1/laporan/neraca-lajur` | `View:NeracaLajur` |
+| `GET /api/v1/laporan/cash-flow` | `View:CashFlow` |
+| `GET /api/v1/laporan/buku-besar` | `View:BukuBesar` |
+| `GET /api/v1/laporan/aging` | `View:AgingReport` |
+| `GET /api/v1/akun` | `ViewAny:Account` |
+| `GET /api/v1/billing`, `/billing/pilihan` | `ViewAny:BillingNota` |
+| `GET /api/v1/laporan/banding-billing` | `View:BandingBilling` |
+
+Akun layanan hanya diberi izin yang benar-benar dipakai pemanggilnya. **Jangan memakai
+akun pengguna super**: ia melewati seluruh pemeriksaan izin lewat `Gate::before`,
+sehingga pembatasan di tabel ini tidak berarti apa-apa.
+
+## Menjaga spec tetap sejalan dengan kodenya
+
+Tidak ada yang menjaganya secara otomatis. Spec ini ditulis tangan dari
+`routes/api.php` dan controller-nya pada 22 Desember 2026, dan akan menyimpang begitu
+rute berubah tanpa ada yang menyentuh berkas ini.
+
+Kalau nanti terasa perlu, pembangkit spec dari rute Laravel bisa dipasang — tetapi
+keterangan yang paling berharga di sini (null bukan nol, tarif bukan pendapatan,
+subtotal campuran tidak punya angka sah) tidak bisa dibangkitkan dari kode. Itu harus
+tetap ditulis orang.
