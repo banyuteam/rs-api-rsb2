@@ -75,12 +75,29 @@
       .swagger-ui .topbar {
         display: none;
       }
+      /*
+        Halaman ini rujukan, bukan alat uji: "Try it out" dimatikan di bawah. Swagger UI
+        tetap menggambar kotak isian parameter dan tombol Authorize walau keduanya jadi
+        mati, dan kendali yang tidak bisa dipakai lebih membingungkan daripada tidak ada
+        kendali. Disembunyikan, bukan dibiarkan mati.
+      */
+      .swagger-ui .auth-wrapper,
+      .swagger-ui .try-out,
+      .swagger-ui .parameters-col_description input,
+      .swagger-ui .parameters-col_description select,
+      .swagger-ui .execute-wrapper {
+        display: none;
+      }
     </style>
   </head>
   <body>
     <header>
       <h1>API RSU Banyumanik 2</h1>
-      <p>Dokumentasi untuk pengembang. Dipisah menurut host server API-nya.</p>
+      <p>
+        Dokumentasi untuk pengembang. Dipisah menurut host server API-nya.
+        <strong>Rujukan saja</strong> — tidak ada tombol coba-jalankan, supaya halaman ini tidak pernah
+        menembak server sungguhan.
+      </p>
     </header>
 
     <nav id="daftar-host" aria-label="Host server API"></nav>
