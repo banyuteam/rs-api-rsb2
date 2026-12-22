@@ -7,6 +7,7 @@
       "host": "jaringan internal rumah sakit",
       "keterangan": "Laravel + Filament. Laporan keuangan, bagan akun, daftar billing. Baca saja.",
       "spec": "openapi/akuntansi-rsb2.yaml",
+      "rute": "rute/akuntansi-rsb2.json",
       "pemilik": "Tim Akuntansi"
     },
     {

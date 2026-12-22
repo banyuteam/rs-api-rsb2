@@ -98,9 +98,33 @@ sehingga pembatasan di tabel ini tidak berarti apa-apa.
 
 ## Menjaga spec tetap sejalan dengan kodenya
 
-Tidak ada yang menjaganya secara otomatis. Spec ini ditulis tangan dari
-`routes/api.php` dan controller-nya pada 22 Desember 2026, dan akan menyimpang begitu
-rute berubah tanpa ada yang menyentuh berkas ini.
+Spec ini ditulis tangan dari `routes/api.php` dan controller-nya pada 22 Desember 2026.
+Supaya rute yang berubah tidak lewat tanpa ketahuan, daftar endpoint di spec dibandingkan
+dengan potret rute aplikasinya:
+
+```bash
+php skrip/cek-rute.php
+```
+
+Skrip itu menyebut endpoint yang hanya ada di satu sisi. Kode keluarnya 0 kalau cocok, 1
+kalau ada yang berbeda, 2 kalau tidak bisa diperiksa.
+
+**Setiap kali `routes/api.php` berubah, perbarui potretnya.** Jalankan di folder aplikasi
+akuntansi, lalu salin berkas hasilnya ke `rute/akuntansi-rsb2.json` di repo ini:
+
+```bash
+php artisan route:list --path=api --json > akuntansi-rsb2.json
+```
+
+Dua batasnya:
+
+- **Yang dibandingkan adalah potret, bukan aplikasi yang sedang berjalan.** Kalau potretnya
+  tidak diperbarui, skrip tetap melaporkan cocok.
+- **Yang dibandingkan hanya method dan path.** Parameter, bentuk response dan izin yang
+  berubah tidak akan ketahuan.
+
+Host lain ikut diperiksa kalau entrinya di `hosts.json` punya `rute`. Host tanpa `rute`
+dilewati, dan skrip menyebutkannya.
 
 Kalau nanti terasa perlu, pembangkit spec dari rute Laravel bisa dipasang — tetapi
 keterangan yang paling berharga di sini (null bukan nol, tarif bukan pendapatan,
