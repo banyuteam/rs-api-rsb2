@@ -346,13 +346,34 @@ paths:
                       jembatan:
                         type: object
                         description: |
-                          Satu angka per kolom, bukan pasangan debit/kredit — yang dikurangkan
-                          dari `totals_akhir` untuk mendapat `totals_konvensi`.
+                          Jembatan ke konvensi berkas Bagian Keuangan. Satu angka per kolom,
+                          bukan pasangan debit/kredit, dan **dihitung tiap kali — bukan
+                          bilangan tetap.**
+
+                          Isinya jumlah saldo akun kontra: akun yang duduk di sisi berlawanan
+                          dengan sisi alami **tipe**-nya. Aset dan biaya alaminya debet;
+                          kewajiban, ekuitas dan pendapatan alaminya kredit. Dalam praktiknya
+                          akumulasi penyusutan dan amortisasi, ditambah Laba Ditahan kalau ia
+                          bersaldo debet. Berkas Keuangan menulis akun-akun itu sebagai angka
+                          negatif, bukan sebagai besaran positif di sisi lawan, sehingga
+                          totalnya lebih kecil sebesar nilai itu di **kedua** sisi.
+
+                          Pembedanya `type`, **bukan** `saldo_normal`: akumulasi penyusutan
+                          memang bersaldo normal kredit, jadi memakai arah normal tidak
+                          menangkapnya sama sekali.
+
+                          Baris `turunan` tidak ikut dijembatani — ia tidak punya padanan di
+                          berkas Keuangan.
                         properties:
                           ns: { type: number }
                           lr: { type: number }
                           ner: { type: number }
-                      totals_konvensi: { $ref: '#/components/schemas/KolomLajur' }
+                      totals_konvensi:
+                        allOf:
+                          - $ref: '#/components/schemas/KolomLajur'
+                        description: |
+                          `totals_akhir` dikurangi `jembatan`, kolom demi kolom. Ini bentuk yang
+                          bisa dibandingkan langsung dengan berkas Bagian Keuangan.
                       laba_rugi: { type: number }
                       laba_tahun_lalu:
                         type: number
@@ -371,6 +392,9 @@ paths:
                     - { code: '1.300', name: 'Aset Tetap', type: asset, turunan: true,
                         ns_debit: 4500000000.00, ns_credit: 0, lr_debit: 0, lr_credit: 0,
                         ner_debit: 4500000000.00, ner_credit: 0 }
+                    - { code: '1.390', name: 'Akumulasi Penyusutan Aset Tetap', type: asset, turunan: false,
+                        ns_debit: 0, ns_credit: 1100000000.00, lr_debit: 0, lr_credit: 0,
+                        ner_debit: 0, ner_credit: 1100000000.00 }
                     - { code: '4.100', name: 'Pendapatan Rawat Inap', type: revenue, turunan: false,
                         ns_debit: 0, ns_credit: 900000000.00, lr_debit: 0, lr_credit: 900000000.00,
                         ner_debit: 0, ner_credit: 0 }
