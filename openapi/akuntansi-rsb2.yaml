@@ -428,10 +428,10 @@ paths:
               example:
                 periode: { tahun: 2026, bulan: 11 }
                 penerimaan:
-                  - { id: 88101, tanggal: '2026-11-04', no_jurnal: 'JU-2026-11-0007', jenis: umum, keterangan: 'Penerimaan klaim penjamin', kode_pembantu: null, debit: 420000000.00, kredit: 0 }
-                  - { id: 88134, tanggal: '2026-11-18', no_jurnal: 'JU-2026-11-0031', jenis: umum, keterangan: 'Penerimaan pasien umum', kode_pembantu: null, debit: 180000000.00, kredit: 0 }
+                  - { id: 88101, tanggal: '2026-11-04', no_jurnal: 'JU-2026-11-0007', jenis: kas, keterangan: 'Penerimaan klaim penjamin', kode_pembantu: null, debit: 420000000.00, kredit: 0 }
+                  - { id: 88134, tanggal: '2026-11-18', no_jurnal: 'JU-2026-11-0031', jenis: kas, keterangan: 'Penerimaan pasien umum', kode_pembantu: null, debit: 180000000.00, kredit: 0 }
                 pengeluaran:
-                  - { id: 88159, tanggal: '2026-11-25', no_jurnal: 'JU-2026-11-0044', jenis: umum, keterangan: 'Pembayaran gaji', kode_pembantu: null, debit: 0, kredit: 530000000.00 }
+                  - { id: 88159, tanggal: '2026-11-25', no_jurnal: 'JU-2026-11-0044', jenis: bank, keterangan: 'Pembayaran gaji', kode_pembantu: null, debit: 0, kredit: 530000000.00 }
                 total:
                   penerimaan: 600000000.00
                   pengeluaran: 530000000.00
@@ -501,9 +501,9 @@ paths:
                     total_kredit: 530000000.00
                     saldo_akhir: 1250000000.00
                     baris:
-                      - { id: 88101, tanggal: '2026-11-04', no_jurnal: 'JU-2026-11-0007', jenis: umum, keterangan: 'Penerimaan klaim penjamin', kode_pembantu: null, debit: 420000000.00, kredit: 0 }
-                      - { id: 88134, tanggal: '2026-11-18', no_jurnal: 'JU-2026-11-0031', jenis: umum, keterangan: 'Penerimaan pasien umum', kode_pembantu: null, debit: 180000000.00, kredit: 0 }
-                      - { id: 88159, tanggal: '2026-11-25', no_jurnal: 'JU-2026-11-0044', jenis: umum, keterangan: 'Pembayaran gaji', kode_pembantu: null, debit: 0, kredit: 530000000.00 }
+                      - { id: 88101, tanggal: '2026-11-04', no_jurnal: 'JU-2026-11-0007', jenis: kas, keterangan: 'Penerimaan klaim penjamin', kode_pembantu: null, debit: 420000000.00, kredit: 0 }
+                      - { id: 88134, tanggal: '2026-11-18', no_jurnal: 'JU-2026-11-0031', jenis: kas, keterangan: 'Penerimaan pasien umum', kode_pembantu: null, debit: 180000000.00, kredit: 0 }
+                      - { id: 88159, tanggal: '2026-11-25', no_jurnal: 'JU-2026-11-0044', jenis: bank, keterangan: 'Pembayaran gaji', kode_pembantu: null, debit: 0, kredit: 530000000.00 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422':
@@ -1053,9 +1053,31 @@ components:
           description: |
             Nomor jurnalnya. Medan ini pernah didokumentasikan sebagai `nomor`, dan itu
             keliru — API tidak pernah mengirim nama itu.
-        jenis: { type: string }
-        keterangan: { type: string }
-        kode_pembantu: { type: [string, 'null'] }
+        jenis:
+          type: string
+          enum: [kas, bank, memo, pendapatan, pembiayaan]
+          description: |
+            Jenis **jurnalnya** (`journals.journal_type`), bukan jenis barisnya. Enum di
+            database, bawaannya `memo`. Labelnya: Jurnal Kas, Jurnal Bank, Jurnal Memo,
+            Jurnal Pendapatan, Jurnal Pembiayaan.
+
+            Daftar ini dijaga selaras dengan enum yang benar-benar ada di database oleh
+            `JenisJurnalSelarasTest` di aplikasi akuntansi — bukan dengan berkas migrasi,
+            yang di sana memang sudah pernah ketinggalan dari keadaan sebenarnya.
+        keterangan:
+          type: [string, 'null']
+          description: |
+            Keterangan barisnya; kalau kosong, keterangan jurnalnya. Keduanya boleh
+            kosong, jadi medan ini bisa `null`.
+        kode_pembantu:
+          type: [string, 'null']
+          description: |
+            Kunci buku pembantu untuk baris ini (`journal_lines.helper_code`) — bukan
+            kolom bernama sama di `journals`, yang isinya lain.
+
+            **Bisa memuat nama pihak,** misalnya nama vendor. Jadi Buku Besar dan Arus
+            Kas tidak sepenuhnya bebas nama, dan izin `View:BukuBesar` serta
+            `View:CashFlow` ikut membuka medan ini.
         debit: { type: number }
         kredit: { type: number }
 
