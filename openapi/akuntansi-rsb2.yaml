@@ -115,22 +115,22 @@ paths:
                 periode: { tahun: 2026, bulan: 11 }
                 aset:
                   baris:
-                    - { kode: '1.100', nama: 'Kas dan Setara Kas', nilai: 1250000000.00 }
-                    - { kode: '1.200', nama: 'Piutang Usaha', nilai: 870000000.00 }
-                    - { kode: '1.300', nama: 'Aset Tetap', nilai: 4500000000.00 }
-                    - { kode: '1.390', nama: 'Akumulasi Penyusutan Aset Tetap', nilai: -1100000000.00 }
-                  total: 5520000000.00
+                    - { kode: '1.100', nama: 'Kas dan Setara Kas', tipe: asset, saldo_normal: debit, depth: 1, is_header: false, nilai: 1250000000.00 }
+                    - { kode: '1.200', nama: 'Piutang Usaha', tipe: asset, saldo_normal: debit, depth: 1, is_header: false, nilai: 1005000000.00 }
+                    - { kode: '1.300', nama: 'Aset Tetap', tipe: asset, saldo_normal: debit, depth: 1, is_header: true, nilai: 4500000000.00 }
+                    - { kode: '1.390', nama: 'Akumulasi Penyusutan Aset Tetap', tipe: asset, saldo_normal: credit, depth: 2, is_header: false, nilai: -1100000000.00 }
+                  total: 5655000000.00
                 kewajiban:
                   baris:
-                    - { kode: '2.100', nama: 'Hutang Usaha', nilai: 640000000.00 }
+                    - { kode: '2.100', nama: 'Hutang Usaha', tipe: liability, saldo_normal: credit, depth: 1, is_header: false, nilai: 640000000.00 }
                   total: 640000000.00
                 ekuitas:
                   baris:
-                    - { kode: '3.100', nama: 'Modal Disetor', nilai: 4000000000.00 }
+                    - { kode: '3.100', nama: 'Modal Disetor', tipe: equity, saldo_normal: credit, depth: 1, is_header: false, nilai: 4000000000.00 }
                   total: 4000000000.00
                 laba_tahun_lalu: 1030000000.00
-                laba_rugi_berjalan: -150000000.00
-                total_kewajiban_ekuitas: 5520000000.00
+                laba_rugi_berjalan: -15000000.00
+                total_kewajiban_ekuitas: 5655000000.00
                 selisih: 0
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
@@ -188,16 +188,17 @@ paths:
               example:
                 periode: { tahun: 2026, bulan: 11 }
                 pendapatan:
-                  - { kode: '4.100', nama: 'Pendapatan Rawat Inap', nilai: 900000000.00 }
-                  - { kode: '4.200', nama: 'Pendapatan Rawat Jalan', nilai: 400000000.00 }
+                  - { kode: '4.100', nama: 'Pendapatan Rawat Inap', tipe: revenue, saldo_normal: credit, depth: 1, is_header: false, nilai: 900000000.00 }
+                  - { kode: '4.200', nama: 'Pendapatan Rawat Jalan', tipe: revenue, saldo_normal: credit, depth: 1, is_header: false, nilai: 400000000.00 }
                 hpp:
-                  - { kode: '5.100', nama: 'Harga Pokok Obat dan Alkes', nilai: 520000000.00 }
+                  - { kode: '5.100', nama: 'Harga Pokok Obat dan Alkes', tipe: cost, saldo_normal: debit, depth: 1, is_header: false, nilai: 520000000.00 }
                 beban:
-                  - { kode: '6.100', nama: 'Beban Gaji dan Tunjangan', nilai: 700000000.00 }
-                  - { kode: '6.200', nama: 'Beban Utilitas', nilai: 90000000.00 }
+                  - { kode: '6.100', nama: 'Beban Gaji dan Tunjangan', tipe: expense, saldo_normal: debit, depth: 1, is_header: false, nilai: 700000000.00 }
+                  - { kode: '6.200', nama: 'Beban Utilitas', tipe: expense, saldo_normal: debit, depth: 1, is_header: false, nilai: 90000000.00 }
                 biaya_lain:
-                  - { kode: '7.100', nama: 'Beban Administrasi Bank', nilai: 5000000.00 }
-                pajak: []
+                  - { kode: '7.100', nama: 'Beban Administrasi Bank', tipe: expense, saldo_normal: debit, depth: 1, is_header: false, nilai: 5000000.00 }
+                pajak:
+                  - { kode: '8.100', nama: 'Pajak Penghasilan', tipe: expense, saldo_normal: debit, depth: 1, is_header: false, nilai: 0 }
                 total:
                   pendapatan: 1300000000.00
                   hpp: 520000000.00
@@ -252,6 +253,8 @@ paths:
                       total_debit: { type: number }
                       total_credit: { type: number }
                       is_balanced: { type: boolean }
+                      period_year: { type: integer }
+                      period_month: { type: integer }
               example:
                 periode: { tahun: 2026, bulan: 11 }
                 data:
@@ -279,6 +282,8 @@ paths:
                   total_debit: 427000000.00
                   total_credit: 427000000.00
                   is_balanced: true
+                  period_year: 2026
+                  period_month: 11
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422': { $ref: '#/components/responses/ParameterSalah' }
@@ -304,21 +309,86 @@ paths:
                 type: object
                 properties:
                   periode: { $ref: '#/components/schemas/Periode' }
-                  data: { type: object }
+                  data:
+                    type: object
+                    properties:
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code: { type: string }
+                            name: { type: string }
+                            type: { type: string }
+                            turunan:
+                              type: boolean
+                              description: |
+                                Baris ini punya turunan, jadi angkanya subtotal. Menjumlahkannya
+                                bersama anak-anaknya menghitung dua kali.
+                            ns_debit: { type: number }
+                            ns_credit: { type: number }
+                            lr_debit: { type: number }
+                            lr_credit: { type: number }
+                            ner_debit: { type: number }
+                            ner_credit: { type: number }
+                      totals: { $ref: '#/components/schemas/KolomLajur' }
+                      penyeimbang:
+                        type: object
+                        description: |
+                          Angka penyeimbang kolom Laba Rugi dan Neraca. Kolom neraca saldo
+                          tidak punya penyeimbang, jadi tidak ada `ns_*` di sini.
+                        properties:
+                          lr_debit: { type: number }
+                          lr_credit: { type: number }
+                          ner_debit: { type: number }
+                          ner_credit: { type: number }
+                      totals_akhir: { $ref: '#/components/schemas/KolomLajur' }
+                      jembatan:
+                        type: object
+                        description: |
+                          Satu angka per kolom, bukan pasangan debit/kredit — yang dikurangkan
+                          dari `totals_akhir` untuk mendapat `totals_konvensi`.
+                        properties:
+                          ns: { type: number }
+                          lr: { type: number }
+                          ner: { type: number }
+                      totals_konvensi: { $ref: '#/components/schemas/KolomLajur' }
+                      laba_rugi: { type: number }
+                      laba_tahun_lalu:
+                        type: number
+                        description: |
+                          Sama dengan medan bernama sama di Neraca: tidak tinggal di akun mana
+                          pun, karena tidak ada jurnal tutup tahun.
+                      year: { type: integer }
+                      month: { type: integer }
               example:
                 periode: { tahun: 2026, bulan: 11 }
                 data:
                   rows:
-                    - kode: '1.100'
-                      nama: 'Kas dan Setara Kas'
-                      neraca_saldo: { debit: 1250000000.00, kredit: 0 }
-                      penyesuaian: { debit: 0, kredit: 0 }
-                      hasil: { debit: 1250000000.00, kredit: 0 }
-                  totals: { debit: 5520000000.00, kredit: 5520000000.00 }
-                  penyeimbang: { debit: 0, kredit: 0 }
-                  totals_akhir: { debit: 5520000000.00, kredit: 5520000000.00 }
-                  jembatan: { debit: 150000000.00, kredit: 150000000.00 }
-                  totals_konvensi: { debit: 5370000000.00, kredit: 5370000000.00 }
+                    - { code: '1.100', name: 'Kas dan Setara Kas', type: asset, turunan: false,
+                        ns_debit: 1250000000.00, ns_credit: 0, lr_debit: 0, lr_credit: 0,
+                        ner_debit: 1250000000.00, ner_credit: 0 }
+                    - { code: '1.300', name: 'Aset Tetap', type: asset, turunan: true,
+                        ns_debit: 4500000000.00, ns_credit: 0, lr_debit: 0, lr_credit: 0,
+                        ner_debit: 4500000000.00, ner_credit: 0 }
+                    - { code: '4.100', name: 'Pendapatan Rawat Inap', type: revenue, turunan: false,
+                        ns_debit: 0, ns_credit: 900000000.00, lr_debit: 0, lr_credit: 900000000.00,
+                        ner_debit: 0, ner_credit: 0 }
+                  totals: { ns_debit: 8070000000.00, ns_credit: 8070000000.00,
+                            lr_debit: 1315000000.00, lr_credit: 1300000000.00,
+                            ner_debit: 6755000000.00, ner_credit: 6770000000.00 }
+                  penyeimbang: { lr_debit: 0, lr_credit: 15000000.00, ner_debit: 15000000.00, ner_credit: 0 }
+                  totals_akhir: { ns_debit: 8070000000.00, ns_credit: 8070000000.00,
+                                  lr_debit: 1315000000.00, lr_credit: 1315000000.00,
+                                  ner_debit: 6770000000.00, ner_credit: 6770000000.00 }
+                  jembatan: { ns: 1100000000.00, lr: 0, ner: 1100000000.00 }
+                  totals_konvensi: { ns_debit: 6970000000.00, ns_credit: 6970000000.00,
+                                     lr_debit: 1315000000.00, lr_credit: 1315000000.00,
+                                     ner_debit: 5670000000.00, ner_credit: 5670000000.00 }
+                  laba_rugi: -15000000.00
+                  laba_tahun_lalu: 1030000000.00
+                  year: 2026
+                  month: 11
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422': { $ref: '#/components/responses/ParameterSalah' }
@@ -358,10 +428,10 @@ paths:
               example:
                 periode: { tahun: 2026, bulan: 11 }
                 penerimaan:
-                  - { tanggal: '2026-11-04', nomor: 'JU-2026-11-0007', keterangan: 'Penerimaan klaim penjamin', debit: 420000000.00, kredit: 0 }
-                  - { tanggal: '2026-11-18', nomor: 'JU-2026-11-0031', keterangan: 'Penerimaan pasien umum', debit: 180000000.00, kredit: 0 }
+                  - { id: 88101, tanggal: '2026-11-04', no_jurnal: 'JU-2026-11-0007', jenis: umum, keterangan: 'Penerimaan klaim penjamin', kode_pembantu: null, debit: 420000000.00, kredit: 0 }
+                  - { id: 88134, tanggal: '2026-11-18', no_jurnal: 'JU-2026-11-0031', jenis: umum, keterangan: 'Penerimaan pasien umum', kode_pembantu: null, debit: 180000000.00, kredit: 0 }
                 pengeluaran:
-                  - { tanggal: '2026-11-25', nomor: 'JU-2026-11-0044', keterangan: 'Pembayaran gaji', debit: 0, kredit: 530000000.00 }
+                  - { id: 88159, tanggal: '2026-11-25', no_jurnal: 'JU-2026-11-0044', jenis: umum, keterangan: 'Pembayaran gaji', kode_pembantu: null, debit: 0, kredit: 530000000.00 }
                 total:
                   penerimaan: 600000000.00
                   pengeluaran: 530000000.00
@@ -431,9 +501,9 @@ paths:
                     total_kredit: 530000000.00
                     saldo_akhir: 1250000000.00
                     baris:
-                      - { tanggal: '2026-11-04', nomor: 'JU-2026-11-0007', keterangan: 'Penerimaan klaim penjamin', debit: 420000000.00, kredit: 0 }
-                      - { tanggal: '2026-11-18', nomor: 'JU-2026-11-0031', keterangan: 'Penerimaan pasien umum', debit: 180000000.00, kredit: 0 }
-                      - { tanggal: '2026-11-25', nomor: 'JU-2026-11-0044', keterangan: 'Pembayaran gaji', debit: 0, kredit: 530000000.00 }
+                      - { id: 88101, tanggal: '2026-11-04', no_jurnal: 'JU-2026-11-0007', jenis: umum, keterangan: 'Penerimaan klaim penjamin', kode_pembantu: null, debit: 420000000.00, kredit: 0 }
+                      - { id: 88134, tanggal: '2026-11-18', no_jurnal: 'JU-2026-11-0031', jenis: umum, keterangan: 'Penerimaan pasien umum', kode_pembantu: null, debit: 180000000.00, kredit: 0 }
+                      - { id: 88159, tanggal: '2026-11-25', no_jurnal: 'JU-2026-11-0044', jenis: umum, keterangan: 'Pembayaran gaji', kode_pembantu: null, debit: 0, kredit: 530000000.00 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422':
@@ -471,16 +541,102 @@ paths:
                 type: object
                 properties:
                   type: { type: string, enum: [receivable, payable] }
-                  rows: { type: array, items: { type: object } }
+                  as_of_date: { type: string, format: date }
+                  rows:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisAging' }
+                  grand_total:
+                    type: object
+                    description: Jumlah seluruh baris per ember umur.
+                    properties:
+                      current: { type: number }
+                      b31_60: { type: number }
+                      b61_90: { type: number }
+                      b91_180: { type: number }
+                      over180: { type: number }
+                      tanpa_tanggal: { type: number }
+                      total: { type: number }
+                  buckets:
+                    type: object
+                    description: |
+                      Batas tiap ember, supaya pembacanya tidak menebak sendiri arti `b31_60`
+                      dan kawan-kawan. `tanpa_tanggal` batasnya `null` di kedua sisi karena
+                      barisnya memang tidak punya tanggal untuk dihitung umurnya.
+                    additionalProperties: { $ref: '#/components/schemas/EmberAging' }
+                  cakupan:
+                    type: object
+                    description: |
+                      Rekonsiliasi daftar ini terhadap buku besar. `selisih` bukan tanda
+                      kesalahan dengan sendirinya — daftar aging dan buku besar tidak
+                      dibangun dari sumber yang sama.
+                    properties:
+                      rincian:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code: { type: string }
+                            name: { type: string }
+                            saldo: { type: number }
+                            tercatat: { type: number }
+                            tercatat_baris: { type: integer }
+                      tercatat_luar: { type: number }
+                      tercatat_luar_baris: { type: integer }
+                      buku_besar: { type: number }
+                      bpjs: { type: number }
+                      buku_tanpa_bpjs: { type: number }
+                      daftar: { type: number }
+                      selisih: { type: number }
+                      sisa_selisih: { type: number }
+                      periode: { type: string }
+                  cakupan_hutang:
+                    type: [object, 'null']
+                    description: Terisi hanya pada `type=payable`; `null` pada `receivable`.
+                  kelebihan_bayar:
+                    type: array
+                    description: Pembayaran yang melebihi tagihannya. Memuat nama pihak.
+                    items:
+                      type: object
+                      properties:
+                        debtor_name: { type: string }
+                        invoice_date: { type: string, format: date }
+                        kelebihan: { type: number }
               example:
                 type: receivable
+                as_of_date: '2026-11-30'
                 rows:
-                  - pihak: 'Penjamin A (contoh)'
-                    total: 540000000.00
-                    umur: { '0_30': 300000000.00, '31_60': 150000000.00, '61_90': 60000000.00, 'lebih_90': 30000000.00 }
-                  - pihak: 'PT Contoh Sejahtera'
-                    total: 95000000.00
-                    umur: { '0_30': 95000000.00, '31_60': 0, '61_90': 0, 'lebih_90': 0 }
+                  - { name: 'Penjamin A (contoh)', penjamin: 'BPJ', current: 300000000,
+                      b31_60: 150000000, b61_90: 60000000, b91_180: 30000000,
+                      over180: 0, tanpa_tanggal: 0, total: 540000000 }
+                  - { name: 'PT Contoh Sejahtera', penjamin: 'ASR', current: 95000000,
+                      b31_60: 0, b61_90: 0, b91_180: 0,
+                      over180: 0, tanpa_tanggal: 12000000, total: 107000000 }
+                grand_total: { current: 395000000, b31_60: 150000000, b61_90: 60000000,
+                               b91_180: 30000000, over180: 0, tanpa_tanggal: 12000000,
+                               total: 647000000 }
+                buckets:
+                  current: { label: '0-30 hari', min: 0, max: 30 }
+                  b31_60: { label: '31-60 hari', min: 31, max: 60 }
+                  b61_90: { label: '61-90 hari', min: 61, max: 90 }
+                  b91_180: { label: '91-180 hari', min: 91, max: 180 }
+                  over180: { label: 'lebih dari 180 hari', min: 181, max: null }
+                  tanpa_tanggal: { label: 'Tanpa tanggal faktur', min: null, max: null }
+                cakupan:
+                  rincian:
+                    - { code: '1.200', name: 'Piutang Usaha', saldo: 1005000000,
+                        tercatat: 647000000, tercatat_baris: 2 }
+                  tercatat_luar: 0
+                  tercatat_luar_baris: 0
+                  buku_besar: 1005000000
+                  bpjs: 358000000
+                  buku_tanpa_bpjs: 647000000
+                  daftar: 647000000
+                  selisih: 0
+                  sisa_selisih: 0
+                  periode: '2026-11'
+                cakupan_hutang: null
+                kelebihan_bayar:
+                  - { debtor_name: 'PT Contoh Sejahtera', invoice_date: '2026-09-14', kelebihan: 2500000 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422':
@@ -817,6 +973,44 @@ components:
       properties:
         message: { type: string }
 
+    KolomLajur:
+      type: object
+      description: |
+        Tiga pasang kolom kertas kerja: neraca saldo (`ns_`), laba rugi (`lr_`) dan
+        neraca (`ner_`).
+      properties:
+        ns_debit: { type: number }
+        ns_credit: { type: number }
+        lr_debit: { type: number }
+        lr_credit: { type: number }
+        ner_debit: { type: number }
+        ner_credit: { type: number }
+
+    EmberAging:
+      type: object
+      properties:
+        label: { type: string }
+        min: { type: [integer, 'null'] }
+        max: { type: [integer, 'null'] }
+
+    BarisAging:
+      type: object
+      description: |
+        Satu pihak berhutang atau dihutangi, dipecah menurut umur tagihannya.
+        **`name` dan `penjamin` memuat nama pihak sungguhan** — inilah isi yang dijaga
+        izin `View:AgingReport`, dan alasan izin itu tidak layak diberikan bersama izin
+        laporan lain tanpa dipikir.
+      properties:
+        name: { type: string }
+        penjamin: { type: string }
+        current: { type: number }
+        b31_60: { type: number }
+        b61_90: { type: number }
+        b91_180: { type: number }
+        over180: { type: number }
+        tanpa_tanggal: { type: number }
+        total: { type: number }
+
     Periode:
       type: object
       properties:
@@ -833,6 +1027,12 @@ components:
       properties:
         kode: { type: string }
         nama: { type: string }
+        tipe: { type: string }
+        saldo_normal: { type: string, enum: [debit, credit] }
+        depth: { type: integer }
+        is_header:
+          type: boolean
+          description: Dari berkas COA. Tidak selalu sejalan dengan pohonnya — lihat `GET /api/v1/akun`.
         nilai: { type: number }
 
     KelompokPosisi:
@@ -846,9 +1046,16 @@ components:
     BarisJurnal:
       type: object
       properties:
+        id: { type: integer }
         tanggal: { type: string, format: date }
-        nomor: { type: string }
+        no_jurnal:
+          type: string
+          description: |
+            Nomor jurnalnya. Medan ini pernah didokumentasikan sebagai `nomor`, dan itu
+            keliru — API tidak pernah mengirim nama itu.
+        jenis: { type: string }
         keterangan: { type: string }
+        kode_pembantu: { type: [string, 'null'] }
         debit: { type: number }
         kredit: { type: number }
 

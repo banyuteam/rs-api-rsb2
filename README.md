@@ -17,6 +17,30 @@ npx serve
 
 Lalu buka `http://localhost:8008`.
 
+Supaya bisa dibuka dari komputer lain di jaringan, ikat ke semua antarmuka — bukan ke
+loopback saja, yang jadi bawaan `php -S localhost:8008`:
+
+```bash
+php -S 0.0.0.0:8008
+```
+
+Lalu dari mesin lain: `http://<ip-pc>:8008`. Kalau servernya jalan tapi tetap tidak
+terbuka, biasanya Windows Firewall — port 8008 perlu diizinkan untuk profil jaringan
+privat.
+
+### Menautkan langsung ke satu endpoint
+
+Host dipilih lewat query string, operation lewat hash:
+
+```
+http://<ip-pc>:8008/?host=akuntansi#/Laporan/neraca
+```
+
+Hash-nya milik Swagger UI (`#/<tag>/<operationId>`), jadi pemilih host tidak boleh ikut
+memakainya. Keduanya pernah berebut alamat yang sama dan deep link-nya selalu kalah,
+karena pemilih host menimpa hash satu baris sebelum Swagger UI sempat membacanya.
+Bentuk lama `#akuntansi` masih dikenali supaya tautan yang terlanjur disebar tidak mati.
+
 ## Isi
 
 | Host | Pemilik | Spec |

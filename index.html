@@ -121,11 +121,20 @@
         wadah.innerHTML = '';
       }
 
-      function muat(host) {
+      // Hash sepenuhnya milik Swagger UI: deepLinking menulis dan membaca
+      // #/<tag>/<operationId>. Pemilih host dulu ikut memakai hash, dan menimpanya
+      // satu baris sebelum SwaggerUIBundle sempat membacanya — jadi tautan seperti
+      // ?host=akuntansi#/Laporan/neraca selalu kalah. Host sekarang lewat query string.
+      function muat(host, { pindah = true } = {}) {
         for (const tombol of nav.querySelectorAll('button.host')) {
           tombol.setAttribute('aria-current', String(tombol.dataset.id === host.id));
         }
-        location.hash = host.id;
+
+        const alamat = new URL(location.href);
+        alamat.searchParams.set('host', host.id);
+        // Operation dari spec sebelumnya tidak berlaku di spec yang baru.
+        if (pindah) alamat.hash = '';
+        history.replaceState(null, '', alamat);
 
         if (!host.spec) {
           tampilkanKabar(
@@ -163,8 +172,18 @@
             nav.append(tombol);
           }
 
-          const diminta = hosts.find((h) => h.id === location.hash.slice(1));
-          muat(diminta ?? hosts.find((h) => h.spec) ?? hosts[0]);
+          const params = new URLSearchParams(location.search);
+          const hashLama = location.hash.slice(1);
+          const lewatQuery = hosts.find((h) => h.id === params.get('host'));
+          // Bentuk lama #akuntansi tetap dikenali supaya tautan yang terlanjur disebar
+          // tidak mati. Hash milik Swagger UI selalu diawali '/', jadi tidak tertukar.
+          const lewatHashLama = hashLama.startsWith('/')
+            ? undefined
+            : hosts.find((h) => h.id === hashLama);
+
+          muat(lewatQuery ?? lewatHashLama ?? hosts.find((h) => h.spec) ?? hosts[0], {
+            pindah: Boolean(lewatHashLama && !lewatQuery),
+          });
         })
         .catch(() => {
           tampilkanKabar(
