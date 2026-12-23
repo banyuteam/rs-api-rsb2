@@ -96,6 +96,47 @@ Akun layanan hanya diberi izin yang benar-benar dipakai pemanggilnya. **Jangan m
 akun pengguna super**: ia melewati seluruh pemeriksaan izin lewat `Gate::before`,
 sehingga pembatasan di tabel ini tidak berarti apa-apa.
 
+### Menerbitkan token akun layanan
+
+Akun layanan dibuat tersendiri — bukan akun orang, dan **bukan akun pengguna super**.
+Di `tinker` aplikasi akuntansi:
+
+```php
+$svc = App\Models\User::create([
+    'name'     => 'HMS Service',
+    'email'    => 'hms-service@rsb.local',
+    'password' => bcrypt(Illuminate\Support\Str::random(40)),
+]);
+
+$svc->givePermissionTo([
+    'View:Neraca', 'View:LabaRugi', 'View:NeracaSaldo', 'View:NeracaLajur',
+    'View:CashFlow', 'View:BukuBesar', 'View:AgingReport',
+    'ViewAny:Account', 'ViewAny:BillingNota', 'View:BandingBilling',
+]);
+
+$svc->createToken('hms_services')->plainTextToken;
+```
+
+Sebelum tokennya dipakai, buktikan pembatasannya memang hidup:
+
+```php
+$svc->getRoleNames();       // harus kosong
+$svc->can('View:Neraca');   // true
+$svc->can('ViewAny:User');  // HARUS false
+```
+
+Baris terakhir itu yang menentukan. Kalau balas `true`, akunnya kena `Gate::before` dan
+seluruh tabel izin di atas tidak berarti apa-apa. Itu sudah dua kali terjadi, dan
+dua-duanya baru ketahuan belakangan — peringatan saja ternyata tidak cukup, jadi
+tesnya ditulis di sini.
+
+Ability Sanctum (`['read']` dan sejenisnya) **tidak** memeriksa apa-apa di sini: rutenya
+memakai middleware `can:`, yang jalannya lewat Gate, bukan `ability:`.
+
+Mengganti token: `App\Models\User::find(<id akun layanan>)->tokens()->delete()`, lalu
+terbitkan yang baru. Token lama tetap berlaku sampai dihapus, jadi menerbitkan pengganti
+saja tidak mencabut yang lama.
+
 ## Menjaga spec tetap sejalan dengan kodenya
 
 Tidak ada yang menjaganya secara otomatis. Spec ini ditulis tangan dari
