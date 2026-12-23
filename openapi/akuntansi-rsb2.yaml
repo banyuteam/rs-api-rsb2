@@ -1096,12 +1096,20 @@ components:
         kode_pembantu:
           type: [string, 'null']
           description: |
-            Kunci buku pembantu untuk baris ini (`journal_lines.helper_code`) — bukan
-            kolom bernama sama di `journals`, yang isinya lain.
+            **Selalu `null` hari ini. Jangan dibangun di atasnya.**
 
-            **Bisa memuat nama pihak,** misalnya nama vendor. Jadi Buku Besar dan Arus
-            Kas tidak sepenuhnya bebas nama, dan izin `View:BukuBesar` serta
-            `View:CashFlow` ikut membuka medan ini.
+            Medan ini membaca `journal_lines.helper_code`. Kolomnya memang ada di kedua
+            dialek dan terdaftar di `$fillable` JournalLine, tetapi tidak ada satu jalur
+            pun di aplikasi akuntansi yang mengisinya: kode pembantu ditulis ke
+            `journals.helper_code` — kolom lain dengan nama sama — oleh impor LAP KEU,
+            pencatatan pelunasan, dan seeder. `JournalLine::create()` tidak pernah
+            menyebutnya.
+
+            Yang di jurnal itulah yang berisi, dan isinya **nama pihak**: nama vendor dan
+            nama orang. Kalau suatu saat medan ini diarahkan ke sana supaya "berfungsi",
+            Buku Besar dan Arus Kas mulai mengirim nama orang, dan `View:BukuBesar` serta
+            `View:CashFlow` jadi membuka hal yang berbeda dari hari ini. Itu keputusan,
+            bukan perbaikan.
         debit: { type: number }
         kredit: { type: number }
 
