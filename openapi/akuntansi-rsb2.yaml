@@ -29,8 +29,17 @@ info:
        lintas akun berarah berbeda tidak sah: akumulasi penyusutan akan *menambah* total
        aset.
     4. **TARIF bukan PENDAPATAN, dan selisihnya bukan kekurangan bayar.** Untuk pasien
-       BPJS tarif terukur sekitar 1,55 kali nilai klaim yang diakui buku besar. Itu beda
+       BPJS tarif terukur sekitar 1,52 kali nilai klaim yang diakui buku besar. Itu beda
        tarif rumah sakit dengan paket INA-CBG.
+
+    ## Contoh response
+
+    **Seluruh contoh di halaman ini sintetis.** Angkanya karangan dan dipilih supaya
+    jebakan di atas kelihatan: ada nota dengan `klaim_sen: null`, ada baris
+    `subtotal_campuran: true` yang saldonya `null`, ada bulan tanpa klaim kembali, ada
+    akun yang `terpetakan: false`, dan ada `total_tarif_sen: null` pada `lolos=ditolak`.
+    Bentuk dan nama medannya sama persis dengan response sungguhan; nilainya tidak.
+    Jangan menempelkan response produksi ke berkas ini.
 
     ## Satuan uang
 
@@ -102,6 +111,27 @@ paths:
                   selisih:
                     type: number
                     description: Nol berarti seimbang. Tidak dibulatkan dan tidak diterjemahkan jadi boolean.
+              example:
+                periode: { tahun: 2026, bulan: 11 }
+                aset:
+                  baris:
+                    - { kode: '1.100', nama: 'Kas dan Setara Kas', nilai: 1250000000.00 }
+                    - { kode: '1.200', nama: 'Piutang Usaha', nilai: 870000000.00 }
+                    - { kode: '1.300', nama: 'Aset Tetap', nilai: 4500000000.00 }
+                    - { kode: '1.390', nama: 'Akumulasi Penyusutan Aset Tetap', nilai: -1100000000.00 }
+                  total: 5520000000.00
+                kewajiban:
+                  baris:
+                    - { kode: '2.100', nama: 'Hutang Usaha', nilai: 640000000.00 }
+                  total: 640000000.00
+                ekuitas:
+                  baris:
+                    - { kode: '3.100', nama: 'Modal Disetor', nilai: 4000000000.00 }
+                  total: 4000000000.00
+                laba_tahun_lalu: 1030000000.00
+                laba_rugi_berjalan: -150000000.00
+                total_kewajiban_ekuitas: 5520000000.00
+                selisih: 0
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422': { $ref: '#/components/responses/ParameterSalah' }
@@ -155,6 +185,28 @@ paths:
                       laba_rugi:
                         type: number
                         description: Negatif berarti rugi — keadaan yang memang pernah terjadi pada 2026, bukan kemungkinan teoretis.
+              example:
+                periode: { tahun: 2026, bulan: 11 }
+                pendapatan:
+                  - { kode: '4.100', nama: 'Pendapatan Rawat Inap', nilai: 900000000.00 }
+                  - { kode: '4.200', nama: 'Pendapatan Rawat Jalan', nilai: 400000000.00 }
+                hpp:
+                  - { kode: '5.100', nama: 'Harga Pokok Obat dan Alkes', nilai: 520000000.00 }
+                beban:
+                  - { kode: '6.100', nama: 'Beban Gaji dan Tunjangan', nilai: 700000000.00 }
+                  - { kode: '6.200', nama: 'Beban Utilitas', nilai: 90000000.00 }
+                biaya_lain:
+                  - { kode: '7.100', nama: 'Beban Administrasi Bank', nilai: 5000000.00 }
+                pajak: []
+                total:
+                  pendapatan: 1300000000.00
+                  hpp: 520000000.00
+                  beban: 790000000.00
+                  biaya_lain: 5000000.00
+                  pajak: 0
+                  laba_kotor: 780000000.00
+                  laba_operasi: -10000000.00
+                  laba_rugi: -15000000.00
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422': { $ref: '#/components/responses/ParameterSalah' }
@@ -200,6 +252,33 @@ paths:
                       total_debit: { type: number }
                       total_credit: { type: number }
                       is_balanced: { type: boolean }
+              example:
+                periode: { tahun: 2026, bulan: 11 }
+                data:
+                  rows:
+                    - { account_id: 11, code: '1.100', name: 'Kas dan Setara Kas', type: asset,
+                        normal_side: debit, is_header: false, depth: 1, parent_id: null,
+                        opening_balance: 1180000000.00, debit_amount: 320000000.00,
+                        credit_amount: 250000000.00, closing_balance: 1250000000.00,
+                        subtotal_turunan: false, subtotal_campuran: false }
+                    - { account_id: 24, code: '1.140', name: 'Aset Lancar Lainnya', type: asset,
+                        normal_side: debit, is_header: false, depth: 1, parent_id: null,
+                        opening_balance: 46000000.00, debit_amount: 12000000.00,
+                        credit_amount: 8000000.00, closing_balance: 50000000.00,
+                        subtotal_turunan: true, subtotal_campuran: false }
+                    - { account_id: 31, code: '1.300', name: 'Aset Tetap (beserta akumulasi penyusutannya)',
+                        type: asset, normal_side: debit, is_header: true, depth: 1, parent_id: null,
+                        opening_balance: null, debit_amount: 95000000.00,
+                        credit_amount: 40000000.00, closing_balance: null,
+                        subtotal_turunan: true, subtotal_campuran: true }
+                    - { account_id: 52, code: '2.100', name: 'Hutang Usaha', type: liability,
+                        normal_side: credit, is_header: false, depth: 1, parent_id: null,
+                        opening_balance: 511000000.00, debit_amount: 0,
+                        credit_amount: 129000000.00, closing_balance: 640000000.00,
+                        subtotal_turunan: false, subtotal_campuran: false }
+                  total_debit: 427000000.00
+                  total_credit: 427000000.00
+                  is_balanced: true
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422': { $ref: '#/components/responses/ParameterSalah' }
@@ -226,6 +305,20 @@ paths:
                 properties:
                   periode: { $ref: '#/components/schemas/Periode' }
                   data: { type: object }
+              example:
+                periode: { tahun: 2026, bulan: 11 }
+                data:
+                  rows:
+                    - kode: '1.100'
+                      nama: 'Kas dan Setara Kas'
+                      neraca_saldo: { debit: 1250000000.00, kredit: 0 }
+                      penyesuaian: { debit: 0, kredit: 0 }
+                      hasil: { debit: 1250000000.00, kredit: 0 }
+                  totals: { debit: 5520000000.00, kredit: 5520000000.00 }
+                  penyeimbang: { debit: 0, kredit: 0 }
+                  totals_akhir: { debit: 5520000000.00, kredit: 5520000000.00 }
+                  jembatan: { debit: 150000000.00, kredit: 150000000.00 }
+                  totals_konvensi: { debit: 5370000000.00, kredit: 5370000000.00 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422': { $ref: '#/components/responses/ParameterSalah' }
@@ -262,6 +355,19 @@ paths:
                       net: { type: number }
                   saldo_awal: { type: number }
                   saldo_akhir: { type: number }
+              example:
+                periode: { tahun: 2026, bulan: 11 }
+                penerimaan:
+                  - { tanggal: '2026-11-04', nomor: 'JU-2026-11-0007', keterangan: 'Penerimaan klaim penjamin', debit: 420000000.00, kredit: 0 }
+                  - { tanggal: '2026-11-18', nomor: 'JU-2026-11-0031', keterangan: 'Penerimaan pasien umum', debit: 180000000.00, kredit: 0 }
+                pengeluaran:
+                  - { tanggal: '2026-11-25', nomor: 'JU-2026-11-0044', keterangan: 'Pembayaran gaji', debit: 0, kredit: 530000000.00 }
+                total:
+                  penerimaan: 600000000.00
+                  pengeluaran: 530000000.00
+                  net: 70000000.00
+                saldo_awal: 1180000000.00
+                saldo_akhir: 1250000000.00
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422': { $ref: '#/components/responses/ParameterSalah' }
@@ -314,6 +420,20 @@ paths:
                         baris:
                           type: array
                           items: { $ref: '#/components/schemas/BarisJurnal' }
+              example:
+                periode: { tahun: 2026, bulan: 11 }
+                akun:
+                  - kode: '1.100'
+                    nama: 'Kas dan Setara Kas'
+                    saldo_normal: debit
+                    saldo_awal: 1180000000.00
+                    total_debit: 600000000.00
+                    total_kredit: 530000000.00
+                    saldo_akhir: 1250000000.00
+                    baris:
+                      - { tanggal: '2026-11-04', nomor: 'JU-2026-11-0007', keterangan: 'Penerimaan klaim penjamin', debit: 420000000.00, kredit: 0 }
+                      - { tanggal: '2026-11-18', nomor: 'JU-2026-11-0031', keterangan: 'Penerimaan pasien umum', debit: 180000000.00, kredit: 0 }
+                      - { tanggal: '2026-11-25', nomor: 'JU-2026-11-0044', keterangan: 'Pembayaran gaji', debit: 0, kredit: 530000000.00 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422':
@@ -352,6 +472,15 @@ paths:
                 properties:
                   type: { type: string, enum: [receivable, payable] }
                   rows: { type: array, items: { type: object } }
+              example:
+                type: receivable
+                rows:
+                  - pihak: 'Penjamin A (contoh)'
+                    total: 540000000.00
+                    umur: { '0_30': 300000000.00, '31_60': 150000000.00, '61_90': 60000000.00, 'lebih_90': 30000000.00 }
+                  - pihak: 'PT Contoh Sejahtera'
+                    total: 95000000.00
+                    umur: { '0_30': 95000000.00, '31_60': 0, '61_90': 0, 'lebih_90': 0 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422':
@@ -391,6 +520,21 @@ paths:
                   akun:
                     type: array
                     items: { $ref: '#/components/schemas/Akun' }
+              example:
+                jumlah: 233
+                akun:
+                  - { id: 11, kode: '1.100', nama: 'Kas dan Setara Kas', tipe: asset,
+                      saldo_normal: debit, depth: 1, parent_id: null, is_header: false,
+                      aktif: true, status_approval: approved, saldo: 1250000000.00 }
+                  - { id: 24, kode: '1.140', nama: 'Aset Lancar Lainnya', tipe: asset,
+                      saldo_normal: debit, depth: 1, parent_id: null, is_header: false,
+                      aktif: true, status_approval: approved, saldo: 50000000.00 }
+                  - { id: 25, kode: '1.141', nama: 'Uang Muka Pembelian', tipe: asset,
+                      saldo_normal: debit, depth: 2, parent_id: 24, is_header: false,
+                      aktif: true, status_approval: approved, saldo: 30000000.00 }
+                  - { id: 61, kode: '1.390', nama: 'Akumulasi Penyusutan Aset Tetap', tipe: asset,
+                      saldo_normal: credit, depth: 2, parent_id: 31, is_header: false,
+                      aktif: true, status_approval: approved, saldo: 1100000000.00 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
 
@@ -459,6 +603,44 @@ paths:
                   baris:
                     type: array
                     items: { $ref: '#/components/schemas/Nota' }
+              examples:
+                lolos:
+                  summary: Bawaan — hanya nota yang lolos penjaga, totalnya sah
+                  value:
+                    jumlah: 4873
+                    halaman: 1
+                    per_halaman: 25
+                    total_tarif_sen: 51200000000
+                    baris:
+                      - { id: 101, periode: '2026-11', no_rawat: '2026/11/01/000001',
+                          no_nota: 'NR-2026-11-000001', tgl_nota: '2026-11-03',
+                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)' },
+                          jenis: Ranap, tarif_sen: 1250000000, klaim_sen: 820000000,
+                          bayar_sen: 820000000, sep_jumlah: 1, penjaga_lolos: true, temuan: [] }
+                      - { id: 102, periode: '2026-11', no_rawat: '2026/11/02/000014',
+                          no_nota: null, tgl_nota: null,
+                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)' },
+                          jenis: Ranap, tarif_sen: 980000000, klaim_sen: null,
+                          bayar_sen: null, sep_jumlah: 1, penjaga_lolos: true, temuan: [] }
+                      - { id: 103, periode: '2026-11', no_rawat: '2026/11/02/000027',
+                          no_nota: 'NR-2026-11-000027', tgl_nota: '2026-11-05',
+                          penjamin: { kode: 'UMU', nama: 'Umum (contoh)' },
+                          jenis: Ralan, tarif_sen: 35000000, klaim_sen: null,
+                          bayar_sen: null, sep_jumlah: 0, penjaga_lolos: true, temuan: [] }
+                ditolak:
+                  summary: 'lolos=ditolak — total_tarif_sen null, cetak tanda pisah'
+                  value:
+                    jumlah: 42
+                    halaman: 1
+                    per_halaman: 25
+                    total_tarif_sen: null
+                    baris:
+                      - { id: 777, periode: '2026-11', no_rawat: '2026/11/09/000210',
+                          no_nota: 'NR-2026-11-000210', tgl_nota: '2026-11-09',
+                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)' },
+                          jenis: Ranap, tarif_sen: 2400000000, klaim_sen: null,
+                          bayar_sen: null, sep_jumlah: 1, penjaga_lolos: false,
+                          temuan: ['nota_tercetak_ganda'] }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422':
@@ -496,6 +678,12 @@ paths:
                       properties:
                         kode: { type: string }
                         nama: { type: string }
+              example:
+                periode: ['2026-11', '2026-10', '2026-09']
+                penjamin:
+                  - { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)' }
+                  - { kode: 'UMU', nama: 'Umum (contoh)' }
+                  - { kode: 'ASR', nama: 'Asuransi (contoh)' }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
 
@@ -512,7 +700,7 @@ paths:
         lainnya di kisaran berapa.
 
         **Angka di sini paling mudah disalahbaca dari seluruh API ini.** Selisih setahunnya
-        besar — tarif terukur sekitar 1,55 kali pendapatan yang diakui — dan siapa pun
+        besar — tarif BPJS terukur sekitar 1,52 kali pendapatan yang diakui — dan siapa pun
         yang melihatnya tanpa konteks akan membacanya sebagai uang hilang. Bukan: TARIF harga rumah sakit, PENDAPATAN yang
         diakui buku besar, dan untuk pasien BPJS itu nilai klaim INA-CBG yang memang lebih
         rendah. Medan `catatan` dan `rasio_acuan` memuat keterangan itu dan **harus ikut
@@ -529,6 +717,51 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BandingBilling' }
+              example:
+                tahun: 2026
+                tahun_tersedia: [2026]
+                catatan: >-
+                  TARIF adalah tarif rumah sakit dari Khanza. PENDAPATAN adalah yang diakui
+                  buku besar — untuk pasien BPJS itu nilai klaim INA-CBG, yang memang lebih
+                  rendah daripada tarif. Rasio tidak seharusnya 1,0; yang dicari apakah
+                  rasionya stabil. Selisih tarif terhadap pendapatan BUKAN kekurangan bayar,
+                  bukan piutang, dan bukan uang hilang.
+                rasio_acuan: 1.36
+                ringkas:
+                  tarif_semua_sen: 2000000000000
+                  pendapatan_semua_sen: 1470000000000
+                  tarif_bpjs_sen: 1500000000000
+                  pendapatan_bpjs_sen: 1000000000000
+                  tarif_lain_sen: 500000000000
+                  pendapatan_lain_sen: 470000000000
+                  lain_dari_pengurangan: true
+                  median_rasio_bpjs: 1.52
+                semua:
+                  - { periode: '2026-10', tahun: 2026, bulan: 10, nota: 1000, tarif_sen: 1050000000000, pendapatan_sen: 780000000000, selisih_tarif_pendapatan_sen: 270000000000, rasio: 1.3462 }
+                  - { periode: '2026-11', tahun: 2026, bulan: 11, nota: 950, tarif_sen: 950000000000, pendapatan_sen: 690000000000, selisih_tarif_pendapatan_sen: 260000000000, rasio: 1.3768 }
+                bpjs:
+                  - { periode: '2026-10', tahun: 2026, bulan: 10, nota: 800, tarif_sen: 790000000000, pendapatan_sen: 520000000000, selisih_tarif_pendapatan_sen: 270000000000, rasio: 1.5192 }
+                  - { periode: '2026-11', tahun: 2026, bulan: 11, nota: 760, tarif_sen: 710000000000, pendapatan_sen: 480000000000, selisih_tarif_pendapatan_sen: 230000000000, rasio: 1.4792 }
+                klaim:
+                  - { periode: '2026-10', klaim_sen: 520000000000, bayar_sen: 518000000000, kembali: 780, nota: 800, nota_kembali: 778, belum: 22 }
+                  - { periode: '2026-11', klaim_sen: null, bayar_sen: null, kembali: 0, nota: 760, nota_kembali: 0, belum: 760 }
+                per_akun:
+                  baris:
+                    - { kode: '4.100', nama: 'Pendapatan Rawat Inap', tarif_sen: 1200000000000, pendapatan_sen: 900000000000, selisih_tarif_pendapatan_sen: 300000000000, rasio: 1.3333, terpetakan: true }
+                    - { kode: '4.200', nama: 'Pendapatan Rawat Jalan', tarif_sen: 800000000000, pendapatan_sen: 510000000000, selisih_tarif_pendapatan_sen: 290000000000, rasio: 1.5686, terpetakan: true }
+                    - { kode: '4.500', nama: 'Penjualan Obat Umum', tarif_sen: 0, pendapatan_sen: 60000000000, selisih_tarif_pendapatan_sen: null, rasio: null, terpetakan: false }
+                  belum_terpetakan_sen: 0
+                  belum_terpetakan: []
+                  tanpa_status_sen: 0
+                  tarif_pengurangan_sen: 500000000000
+                  tarif_penjumlahan_sen: 500000000000
+                  cocok: true
+                ditolak:
+                  nota: 42
+                  tarif_sen: 50000000000
+                  per_jenis:
+                    - { jenis: nota_tercetak_ganda, nota: 38, tarif_sen: 46000000000 }
+                    - { jenis: subtotal_tak_cocok, nota: 4, tarif_sen: 4000000000 }
         '401': { $ref: '#/components/responses/TanpaToken' }
         '403': { $ref: '#/components/responses/TanpaIzin' }
         '422':
