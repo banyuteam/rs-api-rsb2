@@ -112,10 +112,12 @@ Tiap endpoint berdiri sendiri. Izin Neraca tidak membuka Laba Rugi.
 | `GET /api/v1/laporan/cash-flow` | `View:CashFlow` |
 | `GET /api/v1/laporan/buku-besar` | `View:BukuBesar` |
 | `GET /api/v1/laporan/aging` | `View:AgingReport` |
-| `GET /api/v1/laporan/buku-pembantu`, `/laporan/buku-pembantu/pilihan` | `View:BukuPembantu` |
+| `GET /api/v1/laporan/buku-pembantu` | `View:BukuPembantu` |
+| `GET /api/v1/laporan/buku-pembantu/pilihan` | `View:BukuPembantu` |
 | `GET /api/v1/laporan/banding-billing` | `View:BandingBilling` |
 | `GET /api/v1/akun` | `ViewAny:Account` |
-| `GET /api/v1/billing`, `/billing/pilihan` | `ViewAny:BillingNota` |
+| `GET /api/v1/billing` | `ViewAny:BillingNota` |
+| `GET /api/v1/billing/pilihan` | `ViewAny:BillingNota` |
 | `GET /api/v1/piutang` | `ViewAny:Receivable` |
 | `GET /api/v1/hutang` | `ViewAny:Payable` |
 | `GET /api/v1/periode` | `View:ClosePeriod` |
@@ -123,6 +125,9 @@ Tiap endpoint berdiri sendiri. Izin Neraca tidak membuka Laba Rugi.
 | `GET /api/v1/pemetaan/debitur` | `ViewAny:DebiturAkun` |
 
 Delapan belas rute, enam belas izin: dua pasang berbagi hak dengan rute pilihannya.
+
+Tabel ini **diperiksa mesin**, bukan dirawat dengan ingatan — lihat `bin/periksa-rute.php`
+di bawah.
 
 Akun layanan hanya diberi izin yang benar-benar dipakai pemanggilnya. **Jangan memakai
 akun pengguna super**: ia melewati seluruh pemeriksaan izin lewat `Gate::before`,
@@ -176,11 +181,54 @@ saja tidak mencabut yang lama.
 
 ## Menjaga spec tetap sejalan dengan kodenya
 
-Tidak ada yang menjaganya secara otomatis. Spec ini ditulis tangan dari
-`routes/api.php` dan controller-nya pada 22 Desember 2026, dan akan menyimpang begitu
-rute berubah tanpa ada yang menyentuh berkas ini.
+Spec ini ditulis **tangan** dari `routes/api.php` dan controller-nya, dan akan
+menyimpang begitu rute berubah tanpa ada yang menyentuh berkas ini. Dua penjaga
+menutup dua arah yang berbeda.
 
-Kalau nanti terasa perlu, pembangkit spec dari rute Laravel bisa dipasang — tetapi
-keterangan yang paling berharga di sini (null bukan nol, tarif bukan pendapatan,
-subtotal campuran tidak punya angka sah) tidak bisa dibangkitkan dari kode. Itu harus
-tetap ditulis orang.
+### Daftar rute dan izinnya
+
+```bash
+php bin/periksa-rute.php ../akutansi-rsb2/routes/api.php
+```
+
+Mengadu daftar path dan izinnya di **tiga** tempat: `routes/api.php`, `x-izin` di spec,
+dan tabel izin di README ini. Tiga, bukan dua, karena tabel itulah yang paling mudah
+ditinggalkan dan yang paling sering dibaca orang.
+
+Keluar 0 kalau ketiganya sama, 1 kalau ada yang meleset, 2 kalau berkasnya sendiri
+tidak terbaca — termasuk kalau ada path di spec yang lupa diberi `x-izin`. Pembacaan
+yang gagal berhenti dengan galat alih-alih menyamar jadi temuan, karena penjaga yang
+sesekali berbunyi palsu akan diabaikan, dan penjaga yang diabaikan sama saja dengan
+tidak ada.
+
+Tidak menyentuh database, tidak perlu token, tidak perlu jaringan. Argumennya boleh
+dikosongkan kalau `akutansi-rsb2` ada di sebelah repo ini.
+
+Dibuktikan bisa merah pada tujuh keadaan: rute lahir, rute hilang, izin satu rute
+berubah, prefix versi naik, satu baris hilang dari tabel README, `x-izin` hilang dari
+spec, dan berkas rute tidak ada.
+
+### Bentuk responsnya
+
+Dari sisi HMS, dan dijalankan di sana:
+
+```
+hms-services -env-file .env check-accounting-contracts -account-id <id akun>
+```
+
+Mengadu setiap kontrak dengan aplikasi akuntansi yang sedang berjalan, dan melaporkan
+tiga arah: medan yang dikirim tapi tidak dikenal, medan yang diharapkan tapi tidak
+dikirim, dan `null` yang dijawab dengan nilai. Keluarannya jalur dan hitungan saja,
+tanpa satu pun nilai, jadi aman ditempel ke mana pun.
+
+**Cakupannya tidak penuh,** dan itu perlu diingat: ia memeriksa empat belas kontrak atas
+tiga belas rute — yang dipakai HMS. Lima rute (`/piutang`, `/hutang`, `/periode`, dan
+kedua `/pemetaan`) belum dipakai siapa pun, jadi tidak ada struct untuk diadu. Untuk
+kelimanya, `periksa-rute.php` adalah satu-satunya yang berbunyi.
+
+### Yang tidak bisa dijaga mesin
+
+Keterangan yang paling berharga di repo ini — null bukan nol, tarif bukan pendapatan,
+subtotal campuran tidak punya angka sah, selisih nol menurut susunan bukan menurut
+pemeriksaan — tidak bisa dibangkitkan dari kode maupun diperiksa olehnya. Itu tetap
+harus ditulis orang, dan tetap bagian yang paling mahal kalau hilang.

@@ -120,6 +120,7 @@ tags:
 paths:
   /api/v1/laporan/neraca:
     get:
+      x-izin: View:Neraca
       tags: [Laporan]
       summary: Neraca
       description: |
@@ -180,6 +181,7 @@ paths:
 
   /api/v1/laporan/laba-rugi:
     get:
+      x-izin: View:LabaRugi
       tags: [Laporan]
       summary: Laba Rugi
       description: |
@@ -256,6 +258,7 @@ paths:
 
   /api/v1/laporan/neraca-saldo:
     get:
+      x-izin: View:NeracaSaldo
       tags: [Laporan]
       summary: Neraca Saldo
       description: |
@@ -332,6 +335,7 @@ paths:
 
   /api/v1/laporan/neraca-lajur:
     get:
+      x-izin: View:NeracaLajur
       tags: [Laporan]
       summary: Neraca Lajur
       description: |
@@ -461,6 +465,7 @@ paths:
 
   /api/v1/laporan/cash-flow:
     get:
+      x-izin: View:CashFlow
       tags: [Laporan]
       summary: Arus Kas
       description: Penerimaan dan pengeluaran kas periode itu, beserta saldo awal dan akhir.
@@ -510,6 +515,7 @@ paths:
 
   /api/v1/laporan/buku-besar:
     get:
+      x-izin: View:BukuBesar
       tags: [Laporan]
       summary: Buku Besar (wajib menyebut akun)
       description: |
@@ -580,6 +586,7 @@ paths:
 
   /api/v1/laporan/aging:
     get:
+      x-izin: View:AgingReport
       tags: [Laporan]
       summary: Umur Piutang dan Hutang
       description: |
@@ -713,6 +720,7 @@ paths:
 
   /api/v1/akun:
     get:
+      x-izin: ViewAny:Account
       tags: [Data induk]
       summary: Bagan akun
       description: |
@@ -762,6 +770,7 @@ paths:
 
   /api/v1/billing:
     get:
+      x-izin: ViewAny:BillingNota
       tags: [Billing]
       summary: Daftar billing (berhalaman)
       description: |
@@ -873,6 +882,7 @@ paths:
 
   /api/v1/billing/pilihan:
     get:
+      x-izin: ViewAny:BillingNota
       tags: [Billing]
       summary: Pilihan penyaring daftar billing
       description: |
@@ -911,6 +921,7 @@ paths:
 
   /api/v1/laporan/banding-billing:
     get:
+      x-izin: View:BandingBilling
       tags: [Billing]
       summary: Banding Billing — tarif vs pendapatan, setahun
       description: |
@@ -995,6 +1006,7 @@ paths:
 
   /api/v1/laporan/buku-pembantu:
     get:
+      x-izin: View:BukuPembantu
       tags: [Laporan]
       summary: Buku Pembantu
       description: |
@@ -1086,6 +1098,7 @@ paths:
 
   /api/v1/laporan/buku-pembantu/pilihan:
     get:
+      x-izin: View:BukuPembantu
       tags: [Laporan]
       summary: Pilihan Buku Pembantu
       description: |
@@ -1120,6 +1133,7 @@ paths:
 
   /api/v1/piutang:
     get:
+      x-izin: ViewAny:Receivable
       tags: [Tagihan]
       summary: Daftar Piutang
       description: |
@@ -1203,6 +1217,7 @@ paths:
 
   /api/v1/hutang:
     get:
+      x-izin: ViewAny:Payable
       tags: [Tagihan]
       summary: Daftar Hutang
       description: |
@@ -1262,6 +1277,7 @@ paths:
 
   /api/v1/periode:
     get:
+      x-izin: View:ClosePeriod
       tags: [Data acuan]
       summary: Periode akuntansi
       description: |
@@ -1330,6 +1346,7 @@ paths:
 
   /api/v1/pemetaan/penjamin:
     get:
+      x-izin: ViewAny:PenjaminAkun
       tags: [Data acuan]
       summary: Pemetaan penjamin ke akun
       description: |
@@ -1394,6 +1411,7 @@ paths:
 
   /api/v1/pemetaan/debitur:
     get:
+      x-izin: ViewAny:DebiturAkun
       tags: [Data acuan]
       summary: Pemetaan debitur ke akun
       description: |
