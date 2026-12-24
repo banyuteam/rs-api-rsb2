@@ -112,9 +112,17 @@ Tiap endpoint berdiri sendiri. Izin Neraca tidak membuka Laba Rugi.
 | `GET /api/v1/laporan/cash-flow` | `View:CashFlow` |
 | `GET /api/v1/laporan/buku-besar` | `View:BukuBesar` |
 | `GET /api/v1/laporan/aging` | `View:AgingReport` |
+| `GET /api/v1/laporan/buku-pembantu`, `/laporan/buku-pembantu/pilihan` | `View:BukuPembantu` |
+| `GET /api/v1/laporan/banding-billing` | `View:BandingBilling` |
 | `GET /api/v1/akun` | `ViewAny:Account` |
 | `GET /api/v1/billing`, `/billing/pilihan` | `ViewAny:BillingNota` |
-| `GET /api/v1/laporan/banding-billing` | `View:BandingBilling` |
+| `GET /api/v1/piutang` | `ViewAny:Receivable` |
+| `GET /api/v1/hutang` | `ViewAny:Payable` |
+| `GET /api/v1/periode` | `View:ClosePeriod` |
+| `GET /api/v1/pemetaan/penjamin` | `ViewAny:PenjaminAkun` |
+| `GET /api/v1/pemetaan/debitur` | `ViewAny:DebiturAkun` |
+
+Delapan belas rute, enam belas izin: dua pasang berbagi hak dengan rute pilihannya.
 
 Akun layanan hanya diberi izin yang benar-benar dipakai pemanggilnya. **Jangan memakai
 akun pengguna super**: ia melewati seluruh pemeriksaan izin lewat `Gate::before`,
@@ -132,10 +140,15 @@ $svc = App\Models\User::create([
     'password' => bcrypt(Illuminate\Support\Str::random(40)),
 ]);
 
+// Daftar PENUH keenam belas. Beri hanya yang benar-benar dipakai pemanggilnya —
+// yang tidak dipakai, hapus barisnya. Menambahkan semuanya "supaya aman" justru
+// kebalikannya.
 $svc->givePermissionTo([
     'View:Neraca', 'View:LabaRugi', 'View:NeracaSaldo', 'View:NeracaLajur',
-    'View:CashFlow', 'View:BukuBesar', 'View:AgingReport',
-    'ViewAny:Account', 'ViewAny:BillingNota', 'View:BandingBilling',
+    'View:CashFlow', 'View:BukuBesar', 'View:AgingReport', 'View:BukuPembantu',
+    'View:BandingBilling', 'View:ClosePeriod',
+    'ViewAny:Account', 'ViewAny:BillingNota', 'ViewAny:Receivable',
+    'ViewAny:Payable', 'ViewAny:PenjaminAkun', 'ViewAny:DebiturAkun',
 ]);
 
 $svc->createToken('hms_services')->plainTextToken;

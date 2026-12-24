@@ -2,8 +2,8 @@ openapi: 3.1.0
 
 info:
   title: API Akuntansi RSU Banyumanik 2
-  version: "2026-12-22"
-  summary: Laporan keuangan, bagan akun dan daftar billing — baca saja.
+  version: "2026-12-24"
+  summary: Delapan belas rute baca dari aplikasi akuntansi.
   description: |
     API dari aplikasi akuntansi (`akutansi-rsb2`, Laravel + Filament). Pembaca pertamanya
     `hms_services`, yang meneruskannya ke layar HMS.
@@ -51,6 +51,38 @@ info:
       bentuk simpanannya. Tidak ada titik di jalurnya yang bisa membulatkan. Medannya
       selalu berakhiran `_sen`, dan endpoint baru sebaiknya mengikuti ini.
 
+    Pembaca yang membagi sen dengan 100 lewat pembagian pecahan akan meleset. Yang benar
+    memisahkan dua digit terakhir sebagai teks.
+
+    ## Yang sengaja TIDAK ada
+
+    Dua hal yang mungkin dicari dan memang tidak akan ketemu, supaya tidak ada yang
+    menunggu atau mengira terlewat.
+
+    **Rekonsiliasi Bank.** Tabelnya praktis kosong, dan bukan karena belum sempat diisi:
+    satu-satunya pintu masuknya form manual satu baris sekali ketik, sementara satu
+    rekening saja punya ratusan baris sebulan. Endpoint yang mengembalikan tabel kosong,
+    lalu didokumentasikan, memberi kesan fitur yang tidak ada.
+
+    **Menutup periode, dan menyunting kedua pemetaan.** Ketiganya menulis. `/periode` dan
+    `/pemetaan/*` membaca keadaannya saja; pintu untuk mengubahnya tetap di Filament,
+    dengan alur persetujuannya.
+
+    ## Memastikan dokumentasi ini masih benar
+
+    Spec ini ditulis tangan dari `routes/api.php` dan controller-nya, jadi ia akan
+    diam-diam keliru begitu ada rute berubah tanpa ada yang menyentuh berkas ini.
+    Jangan menyalin bentuk respons dari ingatan untuk memeriksanya. Di sisi HMS ada
+    perintah yang mengadu setiap kontrak dengan aplikasi akuntansi yang sedang berjalan:
+
+    ```
+    hms-services -env-file .env check-accounting-contracts -account-id <id>
+    ```
+
+    Ia melaporkan tiga arah: medan yang dikirim tapi tidak dikenal, medan yang diharapkan
+    tapi tidak dikirim, dan `null` yang dijawab dengan nilai. Keluarannya jalur dan
+    hitungan saja, tanpa satu pun nilai, jadi aman ditempel ke mana pun.
+
   contact:
     name: Tim Akuntansi RSB2
 
@@ -74,6 +106,16 @@ tags:
     description: Bagan akun. Tidak punya periode dan tidak dihitung dari jurnal.
   - name: Billing
     description: Cermin billing Khanza, dan perbandingannya dengan buku besar.
+  - name: Tagihan
+    description: |
+      Piutang dan hutang per tagihan. Satu baris satu faktur, untuk ditelusuri dan ditagih —
+      bukan laporan. Aging menjawab pertanyaan yang lain: berapa yang tertunggak dan sudah
+      berapa lama.
+  - name: Data acuan
+    description: |
+      Periode akuntansi dan kedua pemetaan. Baca saja, seperti seluruh API ini: menutup
+      periode dan memutuskan pemetaan sama-sama berakibat ke pembukuan, dan pintunya tetap
+      di Filament.
 
 paths:
   /api/v1/laporan/neraca:
@@ -794,17 +836,17 @@ paths:
                     baris:
                       - { id: 101, periode: '2026-11', no_rawat: '2026/11/01/000001',
                           no_nota: 'NR-2026-11-000001', tgl_nota: '2026-11-03',
-                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)' },
+                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)', bpjs: true },
                           jenis: Ranap, tarif_sen: 1250000000, klaim_sen: 820000000,
                           bayar_sen: 820000000, sep_jumlah: 1, penjaga_lolos: true, temuan: [] }
                       - { id: 102, periode: '2026-11', no_rawat: '2026/11/02/000014',
                           no_nota: null, tgl_nota: null,
-                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)' },
+                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)', bpjs: true },
                           jenis: Ranap, tarif_sen: 980000000, klaim_sen: null,
                           bayar_sen: null, sep_jumlah: 1, penjaga_lolos: true, temuan: [] }
                       - { id: 103, periode: '2026-11', no_rawat: '2026/11/02/000027',
                           no_nota: 'NR-2026-11-000027', tgl_nota: '2026-11-05',
-                          penjamin: { kode: 'UMU', nama: 'Umum (contoh)' },
+                          penjamin: { kode: 'UMU', nama: 'Umum (contoh)', bpjs: false },
                           jenis: Ralan, tarif_sen: 35000000, klaim_sen: null,
                           bayar_sen: null, sep_jumlah: 0, penjaga_lolos: true, temuan: [] }
                 ditolak:
@@ -817,7 +859,7 @@ paths:
                     baris:
                       - { id: 777, periode: '2026-11', no_rawat: '2026/11/09/000210',
                           no_nota: 'NR-2026-11-000210', tgl_nota: '2026-11-09',
-                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)' },
+                          penjamin: { kode: 'BPJ', nama: 'Penjamin BPJS (contoh)', bpjs: true },
                           jenis: Ranap, tarif_sen: 2400000000, klaim_sen: null,
                           bayar_sen: null, sep_jumlah: 1, penjaga_lolos: false,
                           temuan: ['nota_tercetak_ganda'] }
@@ -907,6 +949,7 @@ paths:
                   rasionya stabil. Selisih tarif terhadap pendapatan BUKAN kekurangan bayar,
                   bukan piutang, dan bukan uang hilang.
                 rasio_acuan: 1.36
+                rasio_acuan_periode: Jan–Nov 2026
                 ringkas:
                   tarif_semua_sen: 2000000000000
                   pendapatan_semua_sen: 1470000000000
@@ -950,6 +993,482 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Galat' }
 
+  /api/v1/laporan/buku-pembantu:
+    get:
+      tags: [Laporan]
+      summary: Buku Pembantu
+      description: |
+        Rincian saldo sebuah akun per kode pembantu — siapa menyumbang berapa di dalam satu
+        akun buku besar.
+
+        **`account_id` wajib.** Tanpanya 422, bukan laporan seluruh akun: satu bulan tanpa
+        penyaring menghasilkan ribuan baris. Akun yang tidak ada dijawab 404, bukan laporan
+        kosong — laporan kosong terbaca sebagai "akun ini tidak punya kode pembantu", dan itu
+        pernyataan yang berbeda.
+
+        **`jumlah`, `buku_besar` dan `selisih` dikirim setiap kali, termasuk saat cocok.**
+        Buku pembantu yang tidak sama dengan induknya adalah buku pembantu yang salah (D70),
+        dan pembaca yang hanya menerima angka ketika meleset tidak bisa membedakan "cocok"
+        dari "tidak diperiksa". Jangan diperlakukan sebagai opsional.
+
+        Satu peringatan untuk pembacanya: selama saldo awal pecahan belum diimpor
+        (`batas_saldo_awal` `null`), kedua sisi pembanding itu **diturunkan dari jurnal yang
+        sama**, jadi selisihnya nol menurut susunan — bukan menurut pemeriksaan.
+
+        Baris yang saldo awalnya nol dan tidak bermutasi bulan ini tidak ikut: ia muncul
+        karena pernah bermutasi di bulan lain, dan baris nol untuk tiap pihak yang pernah ada
+        membuat daftarnya tidak terbaca.
+      parameters:
+        - $ref: '#/components/parameters/year'
+        - $ref: '#/components/parameters/month'
+        - name: account_id
+          in: query
+          required: true
+          schema: { type: integer }
+          description: Wajib. Tanpanya 422.
+      responses:
+        '200':
+          description: Buku pembantu akun itu.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periode: { $ref: '#/components/schemas/Periode' }
+                  akun:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      kode: { type: string }
+                      nama: { type: string }
+                      saldo_normal: { type: string, enum: [debit, credit] }
+                  batas_saldo_awal:
+                    type: [string, 'null']
+                    format: date
+                    description: |
+                      Tanggal batas saldo awal pecahan. **`null` berarti saldo awal per kode
+                      pembantu belum pernah diimpor.** Kolom `awal` tetap berisi — dihitung
+                      dari jurnal sebelumnya — tetapi posisi pembukanya tidak terpecah per
+                      pihak, dan pembanding buku besarnya jadi nol menurut susunan.
+                  baris:
+                    type: array
+                    items: { $ref: '#/components/schemas/BarisBukuPembantu' }
+                  jumlah: { $ref: '#/components/schemas/KolomBukuPembantu' }
+                  buku_besar:
+                    allOf:
+                      - $ref: '#/components/schemas/KolomBukuPembantu'
+                    description: Posisi akun yang sama menurut buku besar, untuk diadu dengan `jumlah`.
+                  selisih:
+                    type: number
+                    description: |
+                      `jumlah.akhir` dikurangi `buku_besar.akhir`. Dikirim apa adanya, tidak
+                      dibulatkan jadi kata "cocok".
+              example:
+                periode: { tahun: 2026, bulan: 11 }
+                akun: { id: 7, kode: '1.110', nama: 'Kas Bendahara', saldo_normal: debit }
+                batas_saldo_awal: '2025-12-31'
+                baris:
+                  - { kode: '(tanpa kode pembantu)', awal: 20000000.00, debet: 0, kredit: 5000000.00, akhir: 15000000.00 }
+                  - { kode: 'kas-unit-a', awal: 30000000.00, debet: 12000000.00, kredit: 0, akhir: 42000000.00 }
+                  - { kode: 'Pak Contoh', awal: 2000000.00, debet: 0, kredit: 500000.00, akhir: 1500000.00 }
+                  - { kode: 'PAK CONTOH', awal: 750000.00, debet: 0, kredit: 0, akhir: 750000.00 }
+                jumlah: { awal: 52750000.00, debet: 12000000.00, kredit: 5500000.00, akhir: 59250000.00 }
+                buku_besar: { awal: 52750000.00, debet: 12000000.00, kredit: 5500000.00, akhir: 59250000.00 }
+                selisih: 0
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '404':
+          description: Akun tidak ada. Bukan laporan kosong — itu pernyataan yang berbeda.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Galat' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/laporan/buku-pembantu/pilihan:
+    get:
+      tags: [Laporan]
+      summary: Pilihan Buku Pembantu
+      description: |
+        Akun mana saja yang punya buku pembantu, untuk mengisi penyaring.
+
+        Tidak ada daftar kode yang ditulis di mana pun: akun yang punya buku pembantu adalah
+        akun yang **punya isinya** — pernah menerima saldo awal pecahan, atau pernah menerima
+        jurnal yang menyebut kode pembantu. Daftar tetap akan tertinggal pada hari Keuangan
+        menambah satu.
+      responses:
+        '200':
+          description: Akun yang bisa dipilih.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  akun:
+                    type: array
+                    items: { $ref: '#/components/schemas/RingkasAkun' }
+                  batas_saldo_awal:
+                    type: [string, 'null']
+                    format: date
+                    description: Sama artinya dengan di `/laporan/buku-pembantu`.
+              example:
+                akun:
+                  - { id: 7, kode: '1.110', nama: 'Kas Bendahara' }
+                  - { id: 52, kode: '2.100', nama: 'Hutang Usaha' }
+                batas_saldo_awal: '2025-12-31'
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+
+  /api/v1/piutang:
+    get:
+      tags: [Tagihan]
+      summary: Daftar Piutang
+      description: |
+        Piutang per tagihan: satu baris satu faktur, dengan nomornya, untuk ditelusuri dan
+        ditagih.
+
+        **Bukan Aging, dan bedanya bukan tampilan.** Aging menjawab "berapa yang tertunggak
+        dan sudah berapa lama", dikelompokkan per pihak; di sini satu baris satu tagihan.
+        Yang pertama untuk menilai, yang kedua untuk menagih.
+
+        Keempat `total_*` dihitung atas **seluruh hasil saringan**, bukan atas halaman yang
+        sedang dilihat.
+
+        **`total_sisa` dan `total_kelebihan_bayar` dipisah dua arah, bukan dijumlah neto.**
+        Kelebihan bayar satu pihak bukan pengurang tunggakan pihak lain (D78), dan neto saja
+        menyembunyikan bahwa ada uang pihak lain yang sedang dipegang. Nilai kelebihan
+        bayarnya negatif, apa adanya, tidak dibalik tandanya.
+
+        **`baris[].pihak` memuat nama debitur sungguhan** — bersama Aging, ini isi paling
+        sensitif di API ini.
+      parameters:
+        - $ref: '#/components/parameters/halaman'
+        - $ref: '#/components/parameters/per_halaman'
+        - $ref: '#/components/parameters/status_tagihan'
+        - name: account_id
+          in: query
+          schema: { type: integer }
+          description: Saring menurut akun piutangnya.
+        - name: q
+          in: query
+          schema: { type: string }
+          description: Cocokkan sebagian nama pihak atau nomor faktur.
+      responses:
+        '200':
+          description: Satu halaman tagihan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DaftarTagihan' }
+              example:
+                jumlah: 1164
+                halaman: 1
+                per_halaman: 25
+                total_nilai: 900000000.00
+                total_dibayar: 640000000.00
+                total_sisa: 262500000.00
+                total_kelebihan_bayar: -2500000.00
+                baris:
+                  - id: 41
+                    nomor_faktur: 'INV-2026-0041'
+                    pihak: 'Penjamin A (contoh)'
+                    penjamin: 'BPJS'
+                    jenis: RI
+                    akun: { id: 31, kode: '1.142', nama: 'Piutang Pasien Bpjs' }
+                    tanggal_faktur: '2026-09-30'
+                    jatuh_tempo: '2026-10-30'
+                    tanggal_bayar: null
+                    nilai: 54000000.00
+                    dibayar: 0
+                    sisa: 54000000.00
+                    status: unpaid
+                    status_persetujuan: approved
+                    catatan: null
+                  - id: 88
+                    nomor_faktur: 'INV-2026-0088'
+                    pihak: 'PT Contoh Sejahtera'
+                    penjamin: 'Umum'
+                    jenis: RJ
+                    akun: { id: 30, kode: '1.141', nama: 'Piutang Pasien Umum' }
+                    tanggal_faktur: null
+                    jatuh_tempo: null
+                    tanggal_bayar: null
+                    nilai: 12000000.00
+                    dibayar: 14500000.00
+                    sisa: -2500000.00
+                    status: paid
+                    status_persetujuan: approved
+                    catatan: 'dibayar 14 September menurut kertas kerja'
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/hutang:
+    get:
+      tags: [Tagihan]
+      summary: Daftar Hutang
+      description: |
+        Hutang per tagihan. Bentuknya **sama persis** dengan `/piutang` — satu Resource untuk
+        dua tabel, karena keduanya memang kembar.
+
+        Dua medan selalu `null` di sini: `penjamin` dan `jenis` hanya ada pada piutang.
+        Dikirim `null` alih-alih dihilangkan supaya bentuk jawabannya satu macam dan
+        pembacanya tidak perlu dua cabang.
+
+        `baris[].pihak` di sini nama kreditur — vendor dan sejenisnya.
+      parameters:
+        - $ref: '#/components/parameters/halaman'
+        - $ref: '#/components/parameters/per_halaman'
+        - $ref: '#/components/parameters/status_tagihan'
+        - name: account_id
+          in: query
+          schema: { type: integer }
+          description: Saring menurut akun hutangnya.
+        - name: q
+          in: query
+          schema: { type: string }
+          description: Cocokkan sebagian nama pihak atau nomor faktur.
+      responses:
+        '200':
+          description: Satu halaman tagihan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DaftarTagihan' }
+              example:
+                jumlah: 212
+                halaman: 1
+                per_halaman: 25
+                total_nilai: 740000000.00
+                total_dibayar: 610000000.00
+                total_sisa: 130000000.00
+                total_kelebihan_bayar: 0
+                baris:
+                  - id: 9
+                    nomor_faktur: 'FK-2026-0009'
+                    pihak: 'PT Contoh Farma'
+                    penjamin: null
+                    jenis: null
+                    akun: { id: 52, kode: '2.100', nama: 'Hutang Usaha' }
+                    tanggal_faktur: '2026-11-02'
+                    jatuh_tempo: '2026-12-02'
+                    tanggal_bayar: null
+                    nilai: 130000000.00
+                    dibayar: 0
+                    sisa: 130000000.00
+                    status: unpaid
+                    status_persetujuan: approved
+                    catatan: null
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+        '422': { $ref: '#/components/responses/ParameterSalah' }
+
+  /api/v1/periode:
+    get:
+      tags: [Data acuan]
+      summary: Periode akuntansi
+      description: |
+        Bulan-bulan pembukuan beserta keadaan penguncian.
+
+        **Ini bukan kalender.** Periode lahir sendiri saat jurnal pertamanya masuk (D52), jadi
+        daftar ini adalah bulan-bulan yang benar-benar punya pembukuan. Bulan yang tidak ada
+        di sini belum pernah menerima satu jurnal pun.
+
+        Baca saja. Menutup dan membuka periode tetap lewat Filament.
+
+        **Nama orang tidak ikut keluar.** `locked_by` dan alasan penolakan closing — kalimat
+        bebas yang ditulis orang untuk rekannya — tidak dikirim. Yang dibutuhkan pembaca di
+        luar adalah keadaannya, bukan siapa yang melakukannya.
+      parameters:
+        - name: tahun
+          in: query
+          schema: { type: integer }
+          description: Saring satu tahun. Tanpa ini, seluruh periode yang ada.
+      responses:
+        '200':
+          description: Periode yang ada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jumlah: { type: integer }
+                  baris:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tahun: { type: integer }
+                        bulan: { type: integer }
+                        periode: { type: string, example: '2026-11' }
+                        terkunci:
+                          type: boolean
+                          description: Periode terkunci menolak posting jurnal baru.
+                        dikunci_pada: { type: [string, 'null'], format: date-time }
+                        closing_diajukan_pada: { type: [string, 'null'], format: date-time }
+                        closing_ditolak:
+                          type: boolean
+                          description: |
+                            Pengajuan closing pernah ditolak. Alasannya tidak dikirim —
+                            kalimat bebas, dan bukan urusan pembaca di luar.
+              example:
+                jumlah: 2
+                baris:
+                  - periode: '2026-10'
+                    tahun: 2026
+                    bulan: 10
+                    terkunci: true
+                    dikunci_pada: '2026-11-05T09:12:00+07:00'
+                    closing_diajukan_pada: '2026-11-04T16:40:00+07:00'
+                    closing_ditolak: false
+                  - periode: '2026-11'
+                    tahun: 2026
+                    bulan: 11
+                    terkunci: false
+                    dikunci_pada: null
+                    closing_diajukan_pada: null
+                    closing_ditolak: false
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+
+  /api/v1/pemetaan/penjamin:
+    get:
+      tags: [Data acuan]
+      summary: Pemetaan penjamin ke akun
+      description: |
+        Penjamin Khanza dan akun pendapatan yang dipetakan kepadanya.
+
+        **Dua akun per penjamin**, ranap dan ralan, karena keduanya memang akun yang berbeda.
+        Salah satu atau keduanya `null` selama belum diputuskan.
+
+        Penjamin yang belum diputuskan **ikut ditampilkan** — justru merekalah yang jadi
+        daftar kerja, dan `belum_diputuskan` menyebut berapa banyak.
+
+        Tidak berhalaman: jumlahnya beberapa puluh.
+      responses:
+        '200':
+          description: Seluruh penjamin.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jumlah: { type: integer }
+                  belum_diputuskan: { type: integer }
+                  baris:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kd_pj: { type: string }
+                        nama: { type: [string, 'null'] }
+                        akun_ranap: { $ref: '#/components/schemas/RingkasAkunNullable' }
+                        akun_ralan: { $ref: '#/components/schemas/RingkasAkunNullable' }
+                        sudah_diputuskan: { type: boolean }
+                        diputuskan_pada: { type: [string, 'null'], format: date-time }
+                        catatan: { type: [string, 'null'] }
+              example:
+                jumlah: 3
+                belum_diputuskan: 1
+                baris:
+                  - kd_pj: 'BPJ'
+                    nama: 'BPJS KESEHATAN'
+                    akun_ranap: { id: 61, kode: '4.101', nama: 'Rawat Inap Pasien Asuransi' }
+                    akun_ralan: { id: 65, kode: '4.201', nama: 'Rawat Jalan Pasien Asuransi' }
+                    sudah_diputuskan: true
+                    diputuskan_pada: '2026-12-17T15:58:00+07:00'
+                    catatan: null
+                  - kd_pj: 'UMU'
+                    nama: '(Umum) UMUM'
+                    akun_ranap: { id: 60, kode: '4.100', nama: 'Rawat Inap Pasien Umum' }
+                    akun_ralan: { id: 64, kode: '4.200', nama: 'Rawat Jalan Pasien Umum' }
+                    sudah_diputuskan: true
+                    diputuskan_pada: '2026-12-17T15:58:00+07:00'
+                    catatan: null
+                  - kd_pj: 'XYZ'
+                    nama: 'PENJAMIN BARU (contoh)'
+                    akun_ranap: null
+                    akun_ralan: null
+                    sudah_diputuskan: false
+                    diputuskan_pada: null
+                    catatan: null
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+
+  /api/v1/pemetaan/debitur:
+    get:
+      tags: [Data acuan]
+      summary: Pemetaan debitur ke akun
+      description: |
+        Nama debitur dari kertas kerja Keuangan dan akun piutang yang dipetakan kepadanya,
+        **beserta berapa yang masih menggantung pada tiap nama.**
+
+        Nilainya ikut karena itu yang membuat daftar ini bisa dikerjakan. Impor menaruh
+        seluruh barisnya di satu akun Piutang Lain-Lain, termasuk yang sebenarnya milik akun
+        lain, dan pemindahannya menunggu satu keputusan per nama. Ratusan nama tanpa urutan
+        terlihat sama pentingnya; dengan nilainya, dua puluh keputusan pertama menutup
+        sebagian besar uangnya.
+
+        **`sisa_piutang: 0` berarti namanya tidak punya piutang tersisa — bukan berarti tidak
+        pernah ada.** Yang sudah lunas tetap tercantum, dan pemetaannya tetap perlu diputuskan
+        untuk tagihan berikutnya.
+
+        Dikelompokkan menurut nama **apa adanya** (D71): ejaan yang berbeda adalah debitur
+        yang berbeda sampai Keuangan memutuskan lain.
+
+        `baris[].nama` memuat nama debitur sungguhan.
+      parameters:
+        - $ref: '#/components/parameters/halaman'
+        - name: per_halaman
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+          description: Bawaannya 50, maksimum 200. Di luar rentang dipangkas, bukan ditolak.
+        - name: belum_diputuskan
+          in: query
+          schema: { type: boolean }
+          description: Hanya nama yang belum diputuskan — daftar kerjanya.
+      responses:
+        '200':
+          description: Satu halaman nama debitur.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jumlah: { type: integer }
+                  halaman: { type: integer }
+                  per_halaman: { type: integer }
+                  baris:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        nama: { type: string }
+                        akun: { $ref: '#/components/schemas/RingkasAkunNullable' }
+                        sudah_diputuskan: { type: boolean }
+                        diputuskan_pada: { type: [string, 'null'], format: date-time }
+                        catatan: { type: [string, 'null'] }
+                        sisa_piutang:
+                          type: number
+                          description: Sisa piutang seluruh tagihan atas nama ini. Nol bukan berarti tidak pernah ada.
+              example:
+                jumlah: 341
+                halaman: 1
+                per_halaman: 50
+                baris:
+                  - nama: 'PENJAMIN A (contoh)'
+                    akun: { id: 31, kode: '1.142', nama: 'Piutang Pasien Bpjs' }
+                    sudah_diputuskan: true
+                    diputuskan_pada: '2026-12-17T15:58:00+07:00'
+                    catatan: null
+                    sisa_piutang: 54000000.00
+                  - nama: 'PT CONTOH SEJAHTERA'
+                    akun: null
+                    sudah_diputuskan: false
+                    diputuskan_pada: null
+                    catatan: null
+                    sisa_piutang: 0
+        '401': { $ref: '#/components/responses/TanpaToken' }
+        '403': { $ref: '#/components/responses/TanpaIzin' }
+
+
 components:
   securitySchemes:
     sanctum:
@@ -970,6 +1489,31 @@ components:
       in: query
       schema: { type: integer }
       description: Bawaannya tahun berjalan.
+    halaman:
+      name: halaman
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+      description: Bawaannya 1.
+    per_halaman:
+      name: per_halaman
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      description: |
+        Bawaannya 25, maksimum 100.
+
+        **Aplikasi akuntansi memangkas nilai di luar rentang; `hms_services` menolaknya
+        dengan 400.** Keduanya disengaja dan tidak sama: memangkas benar untuk layar,
+        menolak benar untuk API — permintaan 5.000 baris yang diam-diam mengembalikan 100
+        sudah menjawab pertanyaan yang tidak ada yang mengajukan. Pemanggil yang menembak
+        kedua host perlu tahu bedanya.
+    status_tagihan:
+      name: status
+      in: query
+      schema: { type: string, enum: [unpaid, partial, paid] }
+      description: |
+        Di luar ketiganya ditolak 422, bukan diabaikan. Saringan salah ketik yang diabaikan
+        menjawab pertanyaan yang berbeda dari yang diajukan, dan jawabannya terlihat masuk
+        akal.
     month:
       name: month
       in: query
@@ -992,6 +1536,120 @@ components:
           schema: { $ref: '#/components/schemas/Galat' }
 
   schemas:
+    RingkasAkun:
+      type: object
+      properties:
+        id: { type: integer }
+        kode: { type: string }
+        nama: { type: string }
+
+    RingkasAkunNullable:
+      oneOf:
+        - $ref: '#/components/schemas/RingkasAkun'
+        - type: 'null'
+      description: '`null` selama belum dipetakan.'
+
+    KolomBukuPembantu:
+      type: object
+      description: Empat kolom buku pembantu dalam rupiah desimal.
+      properties:
+        awal: { type: number }
+        debet: { type: number }
+        kredit: { type: number }
+        akhir: { type: number }
+
+    BarisBukuPembantu:
+      type: object
+      properties:
+        kode:
+          type: string
+          description: |
+            Kode pembantunya. Bukan selalu kode: pada akun kas ia sering **nama orang**, dan
+            `(tanpa kode pembantu)` menandai bagian saldo yang tidak terpecah.
+
+            Dikelompokkan menurut teksnya apa adanya, tanpa penyeragaman huruf. Dua ejaan
+            yang hanya berbeda besar-kecil huruf menjadi dua baris.
+        awal: { type: number }
+        debet: { type: number }
+        kredit: { type: number }
+        akhir: { type: number }
+
+    DaftarTagihan:
+      type: object
+      properties:
+        jumlah: { type: integer }
+        halaman: { type: integer }
+        per_halaman: { type: integer }
+        total_nilai:
+          type: number
+          description: Atas seluruh hasil saringan, bukan halaman yang sedang dilihat. Berlaku untuk keempat `total_*`.
+        total_dibayar: { type: number }
+        total_sisa:
+          type: number
+          description: Jumlah kekurangan saja — baris yang dibayar lebih tidak ikut mengurangi.
+        total_kelebihan_bayar:
+          type: number
+          description: |
+            Jumlah kelebihan bayar saja, **negatif, tidak dibalik tandanya.** Dipisah dari
+            `total_sisa` karena kelebihan bayar satu pihak bukan pengurang tunggakan pihak
+            lain (D78): neto saja menyembunyikan bahwa ada uang pihak lain yang dipegang.
+        baris:
+          type: array
+          items: { $ref: '#/components/schemas/Tagihan' }
+
+    Tagihan:
+      type: object
+      description: |
+        Satu faktur piutang atau hutang. Satu bentuk untuk dua tabel — keduanya kembar kecuali
+        nama pihaknya dan dua medan yang hanya ada di piutang.
+
+        **Jejak persetujuan sengaja tidak keluar.** `approved_by`, `submitted_by`,
+        `rejection_reason`, `cancelled_by` dan `cancellation_reason` ada di modelnya dan tidak
+        satu pun dikirim. Yang keluar hanya `status_persetujuan`, karena ia menentukan arti
+        barisnya.
+      properties:
+        id: { type: integer }
+        nomor_faktur: { type: [string, 'null'] }
+        pihak:
+          type: string
+          description: '**Nama debitur atau kreditur sungguhan.** Nama orang dan badan, bukan kode.'
+        penjamin:
+          type: [string, 'null']
+          description: Hanya ada di piutang; `null` untuk seluruh baris hutang.
+        jenis:
+          type: [string, 'null']
+          enum: [RI, RJ, lain, null]
+          description: Hanya ada di piutang; `null` untuk seluruh baris hutang.
+        akun: { $ref: '#/components/schemas/RingkasAkunNullable' }
+        tanggal_faktur:
+          type: [string, 'null']
+          format: date
+          description: |
+            **Boleh kosong, dan kosong berarti memang tidak ada** (D74) — bukan nol dan bukan
+            hari ini. Ratusan baris kertas kerja Keuangan tidak punya tanggal yang bisa
+            dipakai, dan menebaknya membuat umurnya berbohong. Baris tanpa tanggal justru
+            diurutkan paling depan: merekalah yang perlu diurus.
+        jatuh_tempo: { type: [string, 'null'], format: date }
+        tanggal_bayar:
+          type: [string, 'null']
+          format: date
+          description: |
+            Hampir selalu kosong untuk pelunasan sejak awal 2026: kertas kerjanya mencatat
+            tanggal bayar sebagai kalimat, bukan tanggal, dan teks aslinya ada di `catatan`.
+        nilai: { type: number }
+        dibayar: { type: number }
+        sisa:
+          type: number
+          description: '`nilai` dikurangi `dibayar`. **Negatif berarti dibayar lebih**, apa adanya.'
+        status: { type: string, enum: [unpaid, partial, paid] }
+        status_persetujuan:
+          type: string
+          description: |
+            Yang sudah disetujui punya jurnal yang sudah diposting; yang masih draft belum
+            menyentuh buku besar sama sekali. Itu sebabnya medan ini ikut, sementara jejak
+            siapa yang menyetujui tidak.
+        catatan: { type: [string, 'null'] }
+
     Galat:
       type: object
       properties:
@@ -1173,6 +1831,18 @@ components:
           properties:
             kode: { type: [string, 'null'] }
             nama: { type: [string, 'null'] }
+            bpjs:
+              type: boolean
+              description: |
+                Penjamin ini BPJS. **Medan inilah yang membedakan dua arti `klaim_sen: null`**,
+                dan tanpanya keduanya tidak bisa dipisahkan.
+
+                Pada nota BPJS, kosong berarti klaimnya belum kembali. Pada penjamin lain,
+                kosong berarti tidak akan pernah ada klaim — mereka memang tidak mengajukan.
+                Siapa pun yang menghitung "berapa nota yang klaimnya belum kembali" tanpa
+                menyaring medan ini akan mendapat angka yang jauh terlalu besar.
+
+                Tidak ada di `/billing/pilihan`: di sana penjamin cuma daftar nilai saringan.
         jenis: { type: [string, 'null'], example: Ranap }
         tarif_sen:
           type: integer
@@ -1182,9 +1852,12 @@ components:
           type: [integer, 'null']
           description: |
             **`null` berarti belum satu pun klaim kembali, BUKAN nol.** Cetak tanda pisah.
+
+            Kecuali kalau `penjamin.bpjs` false: di sana kosong berarti tidak akan pernah ada
+            klaim. Dua keadaan, satu bentuk — `penjamin.bpjs` yang memisahkannya.
         bayar_sen:
           type: [integer, 'null']
-          description: Sama dengan `klaim_sen` — `null` berarti belum kembali.
+          description: Sama dengan `klaim_sen`, berikut kedua artinya.
         sep_jumlah: { type: integer }
         penjaga_lolos: { type: boolean }
         temuan:
@@ -1201,7 +1874,24 @@ components:
           description: Keterangan yang harus ikut ditampilkan di mana pun selisihnya ditampilkan.
         rasio_acuan:
           type: number
-          description: Rasio tarif terhadap pendapatan yang terukur Jan–Nov 2026, sebagai pembanding luar.
+          description: |
+            Rasio tarif terhadap pendapatan atas seluruh pelayanan, sebagai pembanding luar.
+            Tertanam, bukan dihitung dari data yang sedang dilihat — rasio tahun berjalan yang
+            dibandingkan dengan dirinya sendiri tidak memberi tahu apa pun.
+        rasio_acuan_periode:
+          type: string
+          example: Jan–Nov 2026
+          description: |
+            Dari mana `rasio_acuan` diukur, dan **ikut ditampilkan di mana pun rasio itu
+            ditampilkan.**
+
+            Tanpa ini pembacanya tidak bisa tahu apakah acuannya pembanding luar atau cermin.
+            Untuk tahun 2026 ia justru cermin — diukur dari data yang sedang dilihat — jadi
+            kartunya akan selalu cocok dan tidak memberi tahu apa-apa. Yang mencegah salah
+            paham bukan menyembunyikan angkanya melainkan menyebutkan asalnya.
+
+            Datang sebagai data, bukan ditulis tetap di layar: menaruhnya sebagai teks di sisi
+            pemanggil akan membuatnya berbohong diam-diam begitu acuannya diperbarui.
         ringkas:
           type: object
           properties:
